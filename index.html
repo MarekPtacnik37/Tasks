@@ -26,6 +26,8 @@ label{display:block;margin:10px 0;color:var(--mut)}label input,label select{disp
 <p><button class="primary" id="add">Přidat úkol</button></p>
 <div id="list"></div>
 <details><summary id="sum" style="margin-top:22px;cursor:pointer">Splněné</summary><div id="done"></div></details>
+<p><small id="status"></small></p>
+<button id="logout">Odhlásit</button>
 </main>
 <dialog id="dlg">
 <label>Úkol<input id="fTitle"></label>
@@ -36,11 +38,13 @@ label{display:block;margin:10px 0;color:var(--mut)}label input,label select{disp
 <div class="row"><button class="primary" id="save">Uložit úkol</button><button id="close">Zavřít</button><button id="del">Smazat</button></div>
 </dialog>
 <dialog id="cdlg"><label>Název nové kategorie<input id="cName"></label><div class="row"><button class="primary" id="cSave">Přidat kategorii</button><button id="cClose">Zavřít</button></div></dialog>
+<dialog id="login"><label>E-mail<input type="email" id="email" autocomplete="username"></label><label>Heslo<input type="password" id="pass" autocomplete="current-password"></label><button class="primary" id="signin">Přihlásit</button><p id="msg"></p></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const date=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
-const today=date(iso(new Date()));
+let today=date(iso(new Date()));
 const plus=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return iso(d)};
 const diff=s=>Math.round((date(s)-today)/864e5);
 const fmt=s=>date(s).toLocaleDateString('cs-CZ');
@@ -48,7 +52,35 @@ const y=today.getFullYear();
 let data={cats:['Osobní','SKL','IKEA','Embed/IT'],tasks:[]};
 try{data=JSON.parse(localStorage.getItem('ukoly'))||data}catch(e){}
 let filter='Vše',editing=null;
-const store=()=>{try{localStorage.setItem('ukoly',JSON.stringify(data))}catch(e){}};
+const sb=window.supabase&&window.supabase.createClient('https://ouezobfgpbcecgmzkovx.supabase.co','sb_publishable_15kAI36W7g3h9CIzY4M2LQ_t2HMi6Qr');
+let uid=null,ver=0,queue=Promise.resolve();
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const status=t=>$('status').textContent=t;
+function upload(){
+if(!uid)return;
+const v=++ver,copy=JSON.parse(JSON.stringify(data));
+queue=queue.then(async()=>{
+const {error}=await sb.from('app_data').upsert({user_id:uid,data:copy,updated_at:new Date().toISOString()});
+if(error)status('Zatím neuloženo na server.');else if(v===ver){put('dirty','');status('Uloženo')}
+}).catch(()=>status('Zatím neuloženo na server.'))}
+const store=()=>{put('ukoly',JSON.stringify(data));put('dirty','1');upload()};
+async function pull(){
+if(!uid||$('dlg').open||$('cdlg').open)return true;
+if(get('dirty')){upload();return true}
+const v=ver;
+const {data:row,error}=await sb.from('app_data').select('data').maybeSingle();
+if(error){status('Nepodařilo se načíst data ze serveru.');return false}
+if(v!==ver||$('dlg').open||$('cdlg').open)return true;
+if(row){data=row.data;put('ukoly',JSON.stringify(data));render()}else upload();
+put('uid',uid);status('Synchronizováno');return true}
+async function start(id){
+if(get('uid')&&get('uid')!==id){data={cats:['Osobní','SKL','IKEA','Embed/IT'],tasks:[]};put('ukoly',JSON.stringify(data));put('dirty','');put('uid','');render()}
+uid=id;
+const known=get('uid')===id;
+if(known)$('login').close();
+const ok=await pull();
+if(ok)$('login').close();else if(!known){uid=null;$('msg').textContent='Data se nepodařilo načíst, zkus to znovu.';if(!$('login').open)$('login').showModal()}}
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function next(t){
 data.done=data.done||[];data.done.unshift({old:{...t},at:iso(today)});data.done.length=Math.min(data.done.length,500);
@@ -99,5 +131,25 @@ if(!editing)data.tasks.push(t);store();render();$('dlg').close()};
 $('del').onclick=()=>{if($('del').textContent==='Smazat'){$('del').textContent='Opravdu smazat?';return}data.tasks=data.tasks.filter(x=>x!==editing);store();render();$('dlg').close()};
 $('cClose').onclick=()=>$('cdlg').close();
 $('cSave').onclick=()=>{const c=$('cName').value.trim();if(c&&!data.cats.includes(c)){data.cats.push(c);store();render()}$('cdlg').close()};
+$('login').oncancel=e=>e.preventDefault();
+$('signin').onclick=async()=>{
+if(!sb){$('msg').textContent='Nejde se připojit, obnov stránku.';return}
+$('msg').textContent='Přihlašuji…';
+const {data:res,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
+if(error){$('msg').textContent='Přihlášení se nepovedlo: '+error.message;return}
+$('pass').value='';$('msg').textContent='';start(res.user.id)};
+$('pass').onkeydown=e=>{if(e.key==='Enter')$('signin').click()};
+$('logout').onclick=async()=>{
+await queue;
+if(get('dirty')){status('Nejdřív je potřeba uložit změny na server.');upload();return}
+if(sb)await sb.auth.signOut();
+try{localStorage.removeItem('ukoly');localStorage.removeItem('uid')}catch(e){}
+location.reload()};
+const refresh=()=>{if(document.visibilityState==='visible'){today=date(iso(new Date()));render();pull()}};
+document.addEventListener('visibilitychange',refresh);
+window.addEventListener('online',refresh);
 render();
+(async()=>{
+const session=sb&&(await sb.auth.getSession()).data.session;
+if(session)start(session.user.id);else $('login').showModal()})();
 </script></body></html>
