@@ -40,6 +40,8 @@ input[type=range]{padding:0;border:0;background:none}#prev{height:56px;border-ra
 #cats button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 10px;white-space:nowrap;color:var(--mut)}
 #cats button.on{border-bottom-color:var(--acc);color:var(--acc);font-weight:700}
 .tools{display:flex;justify-content:flex-end;gap:16px;margin-top:4px}.tools button{border:0;background:none;padding:6px 0;font-size:.85rem;color:var(--acc)}
+.pr{display:inline-block;font-size:.72rem;font-weight:700;border-radius:99px;padding:1px 8px;margin-right:6px;vertical-align:middle}.p1{background:#c62828;color:#fff}.p2{background:#f4c04d;color:#3b2a00}.p3{background:#cdebd3;color:#14532d}
+body:not(.helper) #helper,body.helper main>*:not(#helper):not(.foot):not(p){display:none}#helper textarea{margin-bottom:8px}#helper .row{margin:8px 0}
 </style></head><body><main>
 <h1>Moje úkoly</h1>
 <section class="quick"><div class="qrow"><input id="q" placeholder="Nový úkol, např. SKL zavolat trenérovi v pátek" aria-label="Rychlé zapsání úkolu"><button class="primary" id="qAdd">Přidat</button></div><small id="qmsg"></small></section>
@@ -48,11 +50,17 @@ input[type=range]{padding:0;border:0;background:none}#prev{height:56px;border-ra
 <div id="list"></div>
 <details><summary id="sum" style="margin-top:22px;cursor:pointer">Splněné</summary><div id="done"></div></details>
 <p><small id="status"></small></p>
+<section id="helper"><h1>🎄 Úkol pro tebe</h1><p><button class="primary" id="hFace">Zapnout Face ID</button></p><p>Napiš nebo nadiktuj, co mám udělat. Pošli a já to uvidím ve svém seznamu.</p>
+<label>Úkol<textarea id="hq" rows="3" placeholder="Např. koupit kapra do zítra"></textarea></label>
+<label>Termín (nepovinné)<input type="date" id="hDue"></label>
+<label>Důležitost<select id="hPr"><option value="1">❗ Vysoká</option><option value="2" selected>🔶 Střední</option><option value="3">🌿 Nízká</option></select></label>
+<div class="row"><button class="primary" id="hSend">Odeslat úkol</button></div><p id="hMsg"></p></section>
 <div class="foot"><label><input type="checkbox" id="face">Face ID</label><button id="logout">Odhlásit</button></div>
 </main>
 <dialog id="dlg">
 <label>Úkol<input id="fTitle"></label>
 <label>Dílčí body (nepovinné, každý na nový řádek)<textarea id="fSub" rows="4"></textarea></label>
+<label>Důležitost<select id="fPrio"><option value="1">❗ Vysoká</option><option value="2">🔶 Střední</option><option value="3">🌿 Nízká</option></select></label>
 <label>Kategorie<select id="fCat"></select></label>
 <label>Opakování<select id="fRep"><option value="once">Jednorázově</option><option value="day">Každý den</option><option value="week">Každý týden</option><option value="month">Každý měsíc</option><option value="year">Každý rok</option></select></label>
 <label>Termín (u jednorázového nemusí být)<input type="date" id="fDue"></label>
@@ -99,13 +107,43 @@ if(error){status('Nepodařilo se načíst data ze serveru.');return false}
 if(v!==ver||document.querySelector('dialog[open]:not(#login)'))return true;
 if(row){data=row.data;put('ukoly',JSON.stringify(data));render()}else upload();
 put('uid',uid);status('Synchronizováno');return true}
+let boss=null,busy=false;
+async function inbox(){
+if(!uid||busy||document.querySelector('dialog[open]'))return;
+busy=true;
+try{
+const {data:rows,error}=await sb.from('inbox').select('id,task').order('id');
+if(!error&&rows.length&&!document.querySelector('dialog[open]')){
+const have=new Set([...data.tasks,...(data.done||[]).map(d=>d.old)].map(t=>t.id));
+const fresh=rows.filter(r=>!have.has('in'+r.id));
+if(fresh.length){fresh.forEach(r=>data.tasks.push({...r.task,id:'in'+r.id,from:true}));store();render();status('Nové úkoly od Migelky: '+fresh.length)}
+await queue;
+if(!get('dirty'))await sb.from('inbox').delete().in('id',rows.map(r=>r.id))}
+}catch(e){}
+busy=false}
+async function send(){
+const raw=$('hq').value.trim();if(!raw){$('hq').focus();return}
+const t=parse(raw);if(!t.title)t.title=raw;
+if($('hDue').value)t.due=$('hDue').value;
+if(+$('hPr').value!==2)t.pr=+$('hPr').value;
+t.lead=t.due?Math.max(0,diff(t.due)):0;
+t.end=!!t.due&&new Date(date(t.due).getTime()+864e5).getDate()===1;
+$('hSend').disabled=true;
+const {error}=await sb.from('inbox').insert({owner:boss,task:t});
+$('hSend').disabled=false;
+if(error){$('hMsg').textContent='Nepodařilo se odeslat, zkus to znovu.';return}
+$('hq').value='';$('hDue').value='';$('hPr').value='2';$('hMsg').textContent='Odesláno ✓ '+t.title}
 async function start(id){
+const {data:h,error:he}=await sb.from('helpers').select('owner').maybeSingle();
+const owner=h?h.owner:(he&&get('helperId')===id?get('helper'):null);
+if(owner){uid=null;boss=owner;put('helper',owner);put('helperId',id);document.body.classList.add('helper');$('hFace').hidden=!!get('pk');$('login').close();return}
+document.body.classList.remove('helper');
 if(get('uid')&&get('uid')!==id){data={cats:['Osobní','SKL','IKEA','Embed/IT'],tasks:[]};put('ukoly',JSON.stringify(data));put('dirty','');put('uid','');render()}
 uid=id;
 const known=get('uid')===id;
 if(known)$('login').close();
 const ok=await pull();
-if(ok)$('login').close();else if(!known){uid=null;$('msg').textContent='Data se nepodařilo načíst, zkus to znovu.';if(!$('login').open)$('login').showModal()}}
+if(ok){$('login').close();inbox()}else if(!known){uid=null;$('msg').textContent='Data se nepodařilo načíst, zkus to znovu.';if(!$('login').open)$('login').showModal()}}
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function next(t){
 data.done=data.done||[];data.done.unshift({old:{...t},at:iso(today)});data.done.length=Math.min(data.done.length,500);
@@ -152,7 +190,7 @@ function micBtn(f){
 const b=el('button','🎤');b.type='button';b.setAttribute('aria-label','Diktovat');
 b.onclick=e=>{e.preventDefault();
 if(rec){const same=rec.btn===b;rec.stop();rec=null;if(same)return}
-const r=new SR(),area=f.tagName==='TEXTAREA';rec=r;r.btn=b;r.lang='cs-CZ';r.continuous=area;
+const r=new SR(),area=f.tagName==='TEXTAREA';rec=r;r.btn=b;r.lang='cs-CZ';r.continuous=area||f.id==='q';
 r.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++){if(!ev.results[i].isFinal)continue;
 let t=ev.results[i][0].transcript.trim().replace(/\.$/,'');if(!t)continue;t=t[0].toUpperCase()+t.slice(1);
 f.value=f.value.trim()?f.value.trimEnd()+(area?'\n':' ')+t:t}};
@@ -162,7 +200,15 @@ b.classList.add('on');b.textContent='⏹';r.start()};
 return b}
 const plain=v=>[...v].map(c=>c.normalize('NFD')[0].toLowerCase()).join('');
 function parse(text){
-let s=text.normalize('NFC').trim(),n=plain(s);
+let s=text.normalize('NFC').trim(),sub=[];
+let pr=2;
+const word={vysok:1,stredn:2,nizk:3},W='(vysok|stredn|nizk)(?:a|ou)',D='(?:dulezitost[i]?|priorit(?:a|ou|u))';
+for(const [p,v] of [['(?:s )?'+W+' '+D,0],[D+' '+W,0],['urgentni|specha',1],['v pohode',3]]){
+const m=new RegExp('(^|[\\s,.])(?:'+p+')(?=[\\s,.!]|$)').exec(plain(s));
+if(m){pr=v||word[m[2]];s=(s.slice(0,m.index)+m[1]+s.slice(m.index+m[0].length)).replace(/\s+/g,' ').replace(/[\s,]+$/,'').trim();break}}
+const k=/(^|[\s,.])(pod ?body|s body|body:)(?=[\s:,]|$)[\s:,]*/i.exec(s);
+if(k){sub=s.slice(k.index+k[0].length).split(/[,;]|\.\s|(?:^|\s)(?:další bod|další|potom|čárka)(?=\s|$)/i).map(v=>v.trim().replace(/\.$/,'')).filter(Boolean).map(v=>({t:v[0].toUpperCase()+v.slice(1),d:false}));s=s.slice(0,k.index).trim()}
+let n=plain(s);
 const find=p=>new RegExp('(^|\\s)(?:'+p+')(?=[\\s,.:;!?]|$)').exec(n);
 const cut=m=>{const a=m.index+m[1].length,b=m.index+m[0].length;s=s.slice(0,a)+s.slice(b);n=n.slice(0,a)+n.slice(b)};
 const take=p=>{const m=find(p);if(m)cut(m);return m};
@@ -197,16 +243,17 @@ if(!cat&&data.cats.includes('Embed/IT')){const it=/^()it(?=\s)/.exec(n);if(it){c
 let title=s.replace(/\s+/g,' ').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,'');
 title=title.charAt(0).toUpperCase()+title.slice(1);
 if(rep!=='once'&&!due)due=iso(today);
-return{title,cat:cat||(filter==='Vše'?data.cats[0]:filter),rep,due,lead:rep==='once'&&due?7:0}}
+return{pr,sub,title,cat:cat||(filter==='Vše'?data.cats[0]:filter),rep,due,lead:rep==='once'&&due?7:0}}
 function quickAdd(){
 const t=parse($('q').value);if(!t.title){$('q').focus();return}
 data.tasks.push({id:Date.now(),...t,end:!!t.due&&new Date(date(t.due).getTime()+864e5).getDate()===1});
 store();render();$('q').value='';
-$('qmsg').textContent='Přidáno: '+t.title+' · '+t.cat+' · '+(t.due?fmt(t.due):'bez termínu')}
+$('qmsg').textContent='Přidáno: '+t.title+' · '+t.cat+' · '+(t.due?fmt(t.due):'bez termínu')+(t.sub.length?' · podbody: '+t.sub.length:'')+' · důležitost '+['vysoká','střední','nízká'][t.pr-1]}
 function render(){
 document.documentElement.dataset.cat={'SKL':'skl','IKEA':'ikea','Embed/IT':'it'}[filter]||'';theme();$('colBtn').hidden=filter==='Vše';
 $('cats').replaceChildren(...['Vše',...data.cats,'+ Kategorie'].map(c=>{const b=el('button',c,c===filter?'on':'');b.onclick=()=>{if(c==='+ Kategorie'){colorOpen(null)}else{filter=c;render()}};return b}));
 const all=data.tasks.filter(t=>filter==='Vše'||t.cat===filter).sort((a,b)=>(a.due||'0').localeCompare(b.due||'0'));
+all.sort((a,b)=>(a.pr||2)-(b.pr||2));
 const now=t=>!t.due||diff(t.due)<=t.lead;
 $('list').replaceChildren();
 for(const [name,items] of [['Teď řešit',all.filter(now)],['Později',all.filter(t=>!now(t))]]){
@@ -215,7 +262,7 @@ if(!items.length)$('list').append(el('small','Nic tu není.'));
 for(const t of items){
 const r=el('div','','task'+(t.due&&diff(t.due)<0?' late':'')),c=el('button','','tick'),x=el('div','','txt'),e=el('button','Upravit');
 c.setAttribute('aria-label','Hotovo: '+t.title);const sub=t.sub||[],left=sub.filter(p=>!p.d).length;if(left)c.className='tick locked';c.onclick=()=>{if(left){alert('Nejdřív odškrtni všechny dílčí body (zbývá '+left+').');return}next(t);store();render()};
-x.append(el('div',t.title),el('small',t.cat+', '+info(t)));r.style.borderLeft='5px solid '+color(t.cat);sub.forEach((p,i)=>{const l=el('label','','sub'),k=el('input');k.type='checkbox';k.checked=p.d;k.onchange=()=>{t.sub=t.sub.map((q,j)=>j===i?{t:q.t,d:k.checked}:q);store();render()};l.append(k,el('span',p.t));x.append(l)});
+const pr=t.pr||2,head=el('div');head.append(el('span',['❗ Vysoká','🔶 Střední','🌿 Nízká'][pr-1],'pr p'+pr),el('span',t.title));x.append(head,el('small',t.cat+', '+info(t)+(t.from?' · od Migelky ❤️':'')));r.style.borderLeft='5px solid '+color(t.cat);sub.forEach((p,i)=>{const l=el('label','','sub'),k=el('input');k.type='checkbox';k.checked=p.d;k.onchange=()=>{t.sub=t.sub.map((q,j)=>j===i?{t:q.t,d:k.checked}:q);store();render()};l.append(k,el('span',p.t));x.append(l)});
 e.onclick=()=>open(t);r.append(c,x,e);$('list').append(r)}}
 const done=(data.done||[]).filter(d=>filter==='Vše'||d.old.cat===filter),seen=new Set();
 $('sum').textContent='Splněné ('+done.length+')';$('done').replaceChildren();
@@ -227,7 +274,7 @@ $('done').append(r)}}
 function open(t){
 editing=t;$('fCat').replaceChildren(...data.cats.map(c=>el('option',c)));
 $('fTitle').value=t?t.title:'';$('fSub').value=t&&t.sub?t.sub.map(p=>p.t).join('\n'):'';$('fCat').value=t?t.cat:(filter==='Vše'?data.cats[0]:filter);
-$('fRep').value=t?t.rep:'once';$('fDue').value=t?t.due:'';$('fLead').value=t?t.lead:0;
+$('fRep').value=t?t.rep:'once';$('fDue').value=t?t.due:'';$('fLead').value=t?t.lead:0;$('fPrio').value=(t&&t.pr)||2;
 $('del').hidden=!t;$('del').textContent='Smazat';$('dlg').showModal()}
 $('add').onclick=()=>open(null);
 $('close').onclick=()=>$('dlg').close();
@@ -236,7 +283,7 @@ const title=$('fTitle').value.trim(),rep=$('fRep').value;if(!title){$('fTitle').
 const due=$('fDue').value||(rep==='once'?'':iso(today));
 const t=editing||{id:Date.now()};
 if(t.due!==due){delete t.day;t.end=!!due&&new Date(date(due).getTime()+864e5).getDate()===1}
-Object.assign(t,{title,cat:$('fCat').value,rep,due,lead:Math.max(0,+$('fLead').value||0)});
+Object.assign(t,{title,cat:$('fCat').value,rep,due,lead:Math.max(0,+$('fLead').value||0),pr:+$('fPrio').value});
 t.sub=$('fSub').value.split('\n').map(v=>v.trim()).filter(Boolean).map(v=>({t:v,d:!!(t.sub||[]).find(p=>p.t===v&&p.d)}));
 if(!editing)data.tasks.push(t);store();render();$('dlg').close()};
 $('del').onclick=()=>{if($('del').textContent==='Smazat'){$('del').textContent='Opravdu smazat?';return}data.tasks=data.tasks.filter(x=>x!==editing);store();render();$('dlg').close()};
@@ -262,7 +309,7 @@ $('rGo').onclick=()=>{const n=$('rName').value.trim(),due=$('rDue').value;
 if(!n||!due){$('rMsg').textContent='Vyplň jméno i termín.';return}
 data.tasks.push({id:Date.now(),title:tRun.name+': '+n,cat:tRun.cat,rep:'once',due,lead:Math.max(0,diff(due)),sub:tRun.sub.map(t=>({t,d:false}))});
 store();render();$('tr').close()};
-if(SR){['q','fTitle','fSub','cName','tName','rName'].forEach(id=>$(id).after(micBtn($(id))));
+if(SR){['q','hq','fTitle','fSub','cName','tName','rName'].forEach(id=>$(id).after(micBtn($(id))));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(rec){rec.abort();rec=null}}))}
 $('qAdd').onclick=quickAdd;
 $('q').onkeydown=e=>{if(e.key==='Enter')quickAdd()};
@@ -289,15 +336,18 @@ if(!error||had){put('pk',(key&&key.id)||'1');status('Face ID je zapnuté.')}else
 else if(id&&id!=='1'){const {error}=await sb.auth.passkey.delete({passkeyId:id});
 if(error)status('Face ID se nepodařilo vypnout: '+error.message);else{put('pk','');status('Face ID je vypnuté.')}}
 else{put('pk','');status('Vypnuto v appce. Starší klíč zůstává uložený v Heslech.')}
-f.checked=!!get('pk');f.disabled=false};
+f.checked=!!get('pk');f.disabled=false;$('hFace').hidden=f.checked};
+$('hFace').onclick=()=>{$('face').checked=true;$('face').onchange()};
 $('pass').onkeydown=e=>{if(e.key==='Enter')$('signin').click()};
 $('logout').onclick=async()=>{
 await queue;
 if(get('dirty')){status('Nejdřív je potřeba uložit změny na server.');upload();return}
 if(sb)await sb.auth.signOut({scope:'local'});
-try{localStorage.removeItem('ukoly');localStorage.removeItem('uid')}catch(e){}
+try{localStorage.removeItem('ukoly');localStorage.removeItem('uid');localStorage.removeItem('helper');localStorage.removeItem('helperId')}catch(e){}
 location.reload()};
-const refresh=()=>{if(document.visibilityState==='visible'){today=date(iso(new Date()));render();pull()}};
+const refresh=()=>{if(document.visibilityState==='visible'){today=date(iso(new Date()));render();pull().then(inbox)}};
+setInterval(()=>{if(document.visibilityState==='visible')inbox()},60000);
+$('hSend').onclick=send;
 document.addEventListener('visibilitychange',refresh);
 window.addEventListener('online',refresh);
 render();
