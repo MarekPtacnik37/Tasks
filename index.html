@@ -20,6 +20,8 @@ button{cursor:pointer}
 .txt{flex:1;min-width:0;overflow-wrap:anywhere}small{display:block;color:var(--mut)}.late small{color:var(--late)}
 dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(420px,92vw)}
 label{display:block;margin:10px 0;color:var(--mut)}label input,label select{display:block;width:100%;color:var(--ink)}
+.txt label.sub{display:flex;gap:8px;margin:8px 0;color:var(--ink)}.txt label.sub input{width:20px;height:20px;flex:none;margin:0}
+textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;display:block;width:100%}.tick.locked{border-color:var(--line)}
 </style></head><body><main>
 <h1>Moje úkoly</h1>
 <div class="row" id="cats"></div>
@@ -31,6 +33,7 @@ label{display:block;margin:10px 0;color:var(--mut)}label input,label select{disp
 </main>
 <dialog id="dlg">
 <label>Úkol<input id="fTitle"></label>
+<label>Dílčí body (nepovinné, každý na nový řádek)<textarea id="fSub" rows="4"></textarea></label>
 <label>Kategorie<select id="fCat"></select></label>
 <label>Opakování<select id="fRep"><option value="once">Jednorázově</option><option value="day">Každý den</option><option value="week">Každý týden</option><option value="month">Každý měsíc</option><option value="year">Každý rok</option></select></label>
 <label>Termín (u jednorázového nemusí být)<input type="date" id="fDue"></label>
@@ -85,6 +88,7 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textCont
 function next(t){
 data.done=data.done||[];data.done.unshift({old:{...t},at:iso(today)});data.done.length=Math.min(data.done.length,500);
 if(t.rep==='once'){data.tasks=data.tasks.filter(x=>x!==t);return}
+if(t.sub)t.sub=t.sub.map(p=>({t:p.t,d:false}));
 if(t.rep==='day'){t.due=plus(1);return}
 const d=date(t.due);
 if(t.rep==='week')d.setDate(d.getDate()+7);
@@ -105,8 +109,9 @@ $('list').append(el('h2',name));
 if(!items.length)$('list').append(el('small','Nic tu není.'));
 for(const t of items){
 const r=el('div','','task'+(t.due&&diff(t.due)<0?' late':'')),c=el('button','','tick'),x=el('div','','txt'),e=el('button','Upravit');
-c.setAttribute('aria-label','Hotovo: '+t.title);c.onclick=()=>{next(t);store();render()};
-x.append(el('div',t.title),el('small',t.cat+', '+info(t)));e.onclick=()=>open(t);r.append(c,x,e);$('list').append(r)}}
+c.setAttribute('aria-label','Hotovo: '+t.title);const sub=t.sub||[],left=sub.filter(p=>!p.d).length;if(left)c.className='tick locked';c.onclick=()=>{if(left){alert('Nejdřív odškrtni všechny dílčí body (zbývá '+left+').');return}next(t);store();render()};
+x.append(el('div',t.title),el('small',t.cat+', '+info(t)));sub.forEach((p,i)=>{const l=el('label','','sub'),k=el('input');k.type='checkbox';k.checked=p.d;k.onchange=()=>{t.sub=t.sub.map((q,j)=>j===i?{t:q.t,d:k.checked}:q);store();render()};l.append(k,el('span',p.t));x.append(l)});
+e.onclick=()=>open(t);r.append(c,x,e);$('list').append(r)}}
 const done=(data.done||[]).filter(d=>filter==='Vše'||d.old.cat===filter),seen=new Set();
 $('sum').textContent='Splněné ('+done.length+')';$('done').replaceChildren();
 for(const d of done){
@@ -116,7 +121,7 @@ if(!seen.has(d.old.id)){seen.add(d.old.id);const b=el('button','Vrátit');b.oncl
 $('done').append(r)}}
 function open(t){
 editing=t;$('fCat').replaceChildren(...data.cats.map(c=>el('option',c)));
-$('fTitle').value=t?t.title:'';$('fCat').value=t?t.cat:(filter==='Vše'?data.cats[0]:filter);
+$('fTitle').value=t?t.title:'';$('fSub').value=t&&t.sub?t.sub.map(p=>p.t).join('\n'):'';$('fCat').value=t?t.cat:(filter==='Vše'?data.cats[0]:filter);
 $('fRep').value=t?t.rep:'once';$('fDue').value=t?t.due:'';$('fLead').value=t?t.lead:0;
 $('del').hidden=!t;$('del').textContent='Smazat';$('dlg').showModal()}
 $('add').onclick=()=>open(null);
@@ -127,6 +132,7 @@ const due=$('fDue').value||(rep==='once'?'':iso(today));
 const t=editing||{id:Date.now()};
 if(t.due!==due){delete t.day;t.end=!!due&&new Date(date(due).getTime()+864e5).getDate()===1}
 Object.assign(t,{title,cat:$('fCat').value,rep,due,lead:Math.max(0,+$('fLead').value||0)});
+t.sub=$('fSub').value.split('\n').map(v=>v.trim()).filter(Boolean).map(v=>({t:v,d:!!(t.sub||[]).find(p=>p.t===v&&p.d)}));
 if(!editing)data.tasks.push(t);store();render();$('dlg').close()};
 $('del').onclick=()=>{if($('del').textContent==='Smazat'){$('del').textContent='Opravdu smazat?';return}data.tasks=data.tasks.filter(x=>x!==editing);store();render();$('dlg').close()};
 $('cClose').onclick=()=>$('cdlg').close();
