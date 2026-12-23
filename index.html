@@ -43,7 +43,7 @@ input[type=range]{padding:0;border:0;background:none}#prev{height:56px;border-ra
 #cats button.on{border-bottom-color:var(--acc);color:var(--acc);font-weight:700}
 .tools{display:flex;justify-content:flex-end;gap:16px;margin-top:4px}.tools button{border:0;background:none;padding:6px 0;font-size:.85rem;color:var(--acc)}
 .pr{display:inline-block;font-size:.72rem;font-weight:700;border-radius:99px;padding:1px 8px;margin-right:6px;vertical-align:middle}.p1{background:#c62828;color:#fff}.p2{background:#f4c04d;color:#3b2a00}.p3{background:#cdebd3;color:#14532d}
-body.helper #nWrap{display:none}body:not(.helper) #helper,body.helper main>*:not(#helper):not(.foot):not(p){display:none}#helper textarea{margin-bottom:8px}#helper .row{margin:8px 0}
+body.helper #nWrap,body.helper #calBtn{display:none}body:not(.helper) #helper,body.helper main>*:not(#helper):not(.foot):not(p){display:none}#helper textarea{margin-bottom:8px}#helper .row{margin:8px 0}
 </style></head><body><main>
 <h1>Moje úkoly</h1>
 <section class="quick"><div class="qrow"><input id="q" placeholder="Nový úkol, např. SKL zavolat trenérovi v pátek" aria-label="Rychlé zapsání úkolu"><button class="primary" id="qAdd">Přidat</button></div><small id="qmsg"></small></section>
@@ -57,7 +57,7 @@ body.helper #nWrap{display:none}body:not(.helper) #helper,body.helper main>*:not
 <label>Termín (nepovinné)<input type="date" id="hDue"></label>
 <label>Důležitost<select id="hPr"><option value="1">❗ Vysoká</option><option value="2" selected>🔶 Střední</option><option value="3">🌿 Nízká</option></select></label>
 <div class="row"><button class="primary" id="hSend">Odeslat úkol</button></div><p id="hMsg"></p></section>
-<div class="foot"><label><input type="checkbox" id="face">Face ID</label><label id="nWrap"><input type="checkbox" id="notif">Upozornění</label><button id="logout">Odhlásit</button></div>
+<div class="foot"><label><input type="checkbox" id="face">Face ID</label><label id="nWrap"><input type="checkbox" id="notif">Upozornění</label><button id="calBtn">Kalendář</button><button id="logout">Odhlásit</button></div>
 </main>
 <dialog id="dlg">
 <label>Úkol<input id="fTitle"></label>
@@ -73,6 +73,7 @@ body.helper #nWrap{display:none}body:not(.helper) #helper,body.helper main>*:not
 <dialog id="te"><label>Název šablony<input id="tName"></label><label>Kategorie<select id="tCat"></select></label><div id="tRows"></div><p><button id="tAdd">Přidat bod</button></p><div class="row"><button class="primary" id="tSave">Uložit šablonu</button><button id="tClose">Zavřít</button><button id="tDel">Smazat</button></div></dialog>
 <dialog id="tr"><h2 id="rHead"></h2><label>Jméno<input id="rName"></label><label>Termín do<input type="date" id="rDue"></label><p id="rMsg"></p><div class="row"><button class="primary" id="rGo">Spustit</button><button id="rClose">Zavřít</button></div></dialog>
 <dialog id="cdlg"><label id="cWrap">Název nové kategorie<input id="cName"></label><label>Červená<input type="range" id="cR" max="255"></label><label>Zelená<input type="range" id="cG" max="255"></label><label>Modrá<input type="range" id="cB" max="255"></label><div id="prev"></div><p><button id="cReset">Výchozí barva</button></p><div class="row"><button class="primary" id="cSave">Uložit</button><button id="cClose">Zavřít</button></div></dialog>
+<dialog id="cal"><h2>Úkoly v kalendáři</h2><p id="calT"></p><label id="calL">Soukromý odkaz<input id="calU" readonly></label><p id="calMsg"></p><div class="row"><button class="primary" id="calOn">Vytvořit odkaz</button><button class="primary" id="calCopy">Zkopírovat</button><button id="calOff">Zrušit odkaz</button><button id="calClose">Zavřít</button></div></dialog>
 <dialog id="login"><p><button class="primary" id="keyIn">Přihlásit přes Face ID</button></p><label>E-mail<input type="email" id="email" autocomplete="username"></label><label>Heslo<input type="password" id="pass" autocomplete="current-password"></label><button class="primary" id="signin">Přihlásit</button><p id="msg"></p></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/dist/umd/supabase.js"></script>
 <script>
@@ -320,6 +321,26 @@ if(SR){['q','hq','fTitle','fSub','cName','tName','rName'].forEach(id=>$(id).afte
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(rec){rec.abort();rec=null}}))}
 $('qAdd').onclick=quickAdd;
 $('q').onkeydown=e=>{if(e.key==='Enter')quickAdd()};
+const calShow=token=>{
+$('calU').value=token?'https://ouezobfgpbcecgmzkovx.supabase.co/functions/v1/calendar/'+token+'.ics':'';
+$('calL').hidden=$('calCopy').hidden=$('calOff').hidden=!token;$('calOn').hidden=!!token;$('calOff').textContent='Zrušit odkaz';$('calMsg').textContent='';
+$('calT').textContent=token?'Odkaz vlož na outlook.com: Kalendář → Přidat kalendář → Přihlásit se k odběru z webu. Nikomu ho neposílej, kdo ho má, uvidí tvoje úkoly.':'Vytvoří se soukromý odkaz, přes který kalendář uvidí tvoje úkoly s termínem. Denní úkoly se do kalendáře nedávají.'};
+$('calBtn').onclick=async()=>{
+if(!uid){status('Nejdřív se přihlas.');return}
+const {data:f,error}=await sb.from('calendar_feeds').select('token').maybeSingle();
+if(error){status('Kalendář se nepodařilo načíst, zkus to znovu.');return}
+calShow(f&&f.token);$('cal').showModal()};
+$('calOn').onclick=async()=>{
+$('calOn').disabled=true;
+const {data:f,error}=await sb.from('calendar_feeds').insert({user_id:uid}).select('token').single();
+$('calOn').disabled=false;
+if(error)$('calMsg').textContent='Odkaz se nepodařilo vytvořit, zkus to znovu.';else calShow(f.token)};
+$('calCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('calU').value);$('calMsg').textContent='Zkopírováno ✓'}catch(e){$('calU').select();$('calMsg').textContent='Podrž prst na odkazu a zkopíruj ho.'}};
+$('calOff').onclick=async()=>{
+if($('calOff').textContent==='Zrušit odkaz'){$('calOff').textContent='Opravdu zrušit?';return}
+const {error}=await sb.from('calendar_feeds').delete().eq('user_id',uid);
+if(error)$('calMsg').textContent='Odkaz se nepodařilo zrušit, zkus to znovu.';else calShow('')};
+$('calClose').onclick=()=>$('cal').close();
 let vapid=null;
 const remind=action=>sb.functions.invoke('remind',{body:{action}});
 async function prepare(){
