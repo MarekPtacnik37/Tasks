@@ -33,6 +33,7 @@ textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid v
 :root[data-cat=ikea]{--bg:#1b190d;--card:#272414;--line:#4b4524;--acc:#8fbdee}
 :root[data-cat=it]{--bg:#0c0e0d;--card:#181c1a;--ink:#e8ece9;--line:#333b36;--acc:#69c98e}}
 input[type=range]{padding:0;border:0;background:none}#prev{height:56px;border-radius:8px;margin:10px 0;border:1px solid var(--line)}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:.85rem}.foot label{display:flex;align-items:center;gap:6px;margin:0}.foot label input{width:18px;height:18px;margin:0}.foot button{padding:4px 10px}
 </style></head><body><main>
 <h1>Moje úkoly</h1>
 <div class="row" id="cats"></div>
@@ -40,7 +41,7 @@ input[type=range]{padding:0;border:0;background:none}#prev{height:56px;border-ra
 <div id="list"></div>
 <details><summary id="sum" style="margin-top:22px;cursor:pointer">Splněné</summary><div id="done"></div></details>
 <p><small id="status"></small></p>
-<div class="row"><button id="addKey">Zapnout Face ID na tomto zařízení</button><button id="logout">Odhlásit</button></div>
+<div class="foot"><label><input type="checkbox" id="face">Face ID</label><button id="logout">Odhlásit</button></div>
 </main>
 <dialog id="dlg">
 <label>Úkol<input id="fTitle"></label>
@@ -122,7 +123,7 @@ $('tlist').replaceChildren(...shown.map(p=>{const r=el('div','','task'),g=el('bu
 g.onclick=()=>{tRun=p;$('rHead').textContent=p.name;$('rName').value='';$('rDue').value='';$('rMsg').textContent='';$('tl').close();$('tr').showModal()};
 e.onclick=()=>{$('tl').close();tOpen(p)};const x=el('div','','txt');x.append(el('div',p.name),el('small',p.cat));r.append(x,g,e);return r}));
 if(!shown.length)$('tlist').append(el('small','V této kategorii zatím žádná šablona není.'))}
-function tRow(v){const r=el('div','','row'),i=el('input'),x=el('button','✕');i.value=v;i.style.cssText='flex:1;min-width:0;margin-bottom:6px';x.setAttribute('aria-label','Smazat bod');x.style.marginBottom='6px';x.onclick=()=>r.remove();r.append(i,x);$('tRows').append(r);return i}
+function tRow(v){const r=el('div','','row'),i=el('input'),x=el('button','✕');i.value=v;i.style.cssText='flex:1;min-width:0;margin-bottom:6px';x.setAttribute('aria-label','Smazat bod');x.style.marginBottom='6px';x.onclick=()=>r.remove();r.append(i,x);if(SR)r.insertBefore(micBtn(i),x);$('tRows').append(r);return i}
 function tOpen(p){
 tEdit=p;$('tName').value=p?p.name:'';$('tCat').replaceChildren(...data.cats.map(c=>el('option',c)));$('tCat').value=p?p.cat:(filter==='Vše'?data.cats[0]:filter);
 $('tRows').replaceChildren();(p?p.sub:['']).forEach(tRow);$('tDel').hidden=!p;$('tDel').textContent='Smazat';$('te').showModal()}
@@ -138,6 +139,20 @@ let cEdit=null,cTouched=false;
 const picked=()=>'#'+['cR','cG','cB'].map(i=>(+$(i).value).toString(16).padStart(2,'0')).join('');
 const sliders=h=>{['cR','cG','cB'].forEach((i,n)=>$(i).value=parseInt(h.substr(1+n*2,2),16));$('prev').style.background=h};
 function colorOpen(c){cEdit=c;cTouched=false;$('cName').value='';$('cWrap').hidden=!!c;$('cReset').hidden=!c;sliders(color(c));$('cdlg').showModal()}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+function micBtn(f){
+const b=el('button','🎤');b.type='button';b.setAttribute('aria-label','Diktovat');
+b.onclick=e=>{e.preventDefault();
+if(rec){const same=rec.btn===b;rec.stop();rec=null;if(same)return}
+const r=new SR(),area=f.tagName==='TEXTAREA';rec=r;r.btn=b;r.lang='cs-CZ';r.continuous=area;
+r.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++){if(!ev.results[i].isFinal)continue;
+let t=ev.results[i][0].transcript.trim().replace(/\.$/,'');if(!t)continue;t=t[0].toUpperCase()+t.slice(1);
+f.value=f.value.trim()?f.value.trimEnd()+(area?'\n':' ')+t:t}};
+r.onerror=ev=>{if(ev.error!=='aborted'&&ev.error!=='no-speech')alert('Diktování se nepovedlo ('+ev.error+'). Zkontroluj, že má prohlížeč povolený mikrofon.')};
+r.onend=()=>{b.classList.remove('on');b.textContent='🎤';if(rec===r)rec=null};
+b.classList.add('on');b.textContent='⏹';r.start()};
+return b}
 function render(){
 document.documentElement.dataset.cat={'SKL':'skl','IKEA':'ikea','Embed/IT':'it'}[filter]||'';theme();$('colBtn').hidden=filter==='Vše';
 $('cats').replaceChildren(...['Vše',...data.cats,'+ Kategorie'].map(c=>{const b=el('button',c,c===filter?'on':'');b.onclick=()=>{if(c==='+ Kategorie'){colorOpen(null)}else{filter=c;render()}};return b}));
@@ -197,6 +212,8 @@ $('rGo').onclick=()=>{const n=$('rName').value.trim(),due=$('rDue').value;
 if(!n||!due){$('rMsg').textContent='Vyplň jméno i termín.';return}
 data.tasks.push({id:Date.now(),title:tRun.name+': '+n,cat:tRun.cat,rep:'once',due,lead:Math.max(0,diff(due)),sub:tRun.sub.map(t=>({t,d:false}))});
 store();render();$('tr').close()};
+if(SR){['fTitle','fSub','cName','tName','rName'].forEach(id=>$(id).after(micBtn($(id))));
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(rec){rec.abort();rec=null}}))}
 $('login').oncancel=e=>e.preventDefault();
 $('signin').onclick=async()=>{
 if(!sb){$('msg').textContent='Nejde se připojit, obnov stránku.';return}
@@ -209,11 +226,18 @@ if(!sb){$('msg').textContent='Nejde se připojit, obnov stránku.';return}
 $('msg').textContent='';
 const {data:res,error}=await sb.auth.signInWithPasskey();
 if(error){$('msg').textContent='Face ID se nepovedlo: '+error.message;return}
-start(res.session.user.id)};
-$('addKey').onclick=async()=>{
-status('Nastavuji Face ID…');
-const {error}=await sb.auth.registerPasskey();
-status(error?'Face ID se nepodařilo zapnout: '+error.message:'Face ID je zapnuté.')};
+if(!get('pk'))put('pk','1');$('face').checked=true;start(res.session.user.id)};
+$('face').checked=!!get('pk');
+$('face').onchange=async()=>{
+const f=$('face'),on=f.checked,id=get('pk');f.disabled=true;
+if(on){status('Nastavuji Face ID…');
+const {data:key,error}=await sb.auth.registerPasskey();
+const had=error&&/previously|already|exist|InvalidState/i.test(error.name+error.code+error.message);
+if(!error||had){put('pk',(key&&key.id)||'1');status('Face ID je zapnuté.')}else status('Face ID se nepodařilo zapnout: '+error.message)}
+else if(id&&id!=='1'){const {error}=await sb.auth.passkey.delete({passkeyId:id});
+if(error)status('Face ID se nepodařilo vypnout: '+error.message);else{put('pk','');status('Face ID je vypnuté.')}}
+else{put('pk','');status('Vypnuto v appce. Starší klíč zůstává uložený v Heslech.')}
+f.checked=!!get('pk');f.disabled=false};
 $('pass').onkeydown=e=>{if(e.key==='Enter')$('signin').click()};
 $('logout').onclick=async()=>{
 await queue;
