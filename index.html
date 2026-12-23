@@ -25,6 +25,13 @@ dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border
 label{display:block;margin:10px 0;color:var(--mut)}label input,label select{display:block;width:100%;color:var(--ink)}
 .txt label.sub{display:flex;gap:8px;margin:8px 0;color:var(--ink)}.txt label.sub input{width:20px;height:20px;flex:none;margin:0}
 textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;display:block;width:100%}.tick.locked{border-color:var(--line)}
+:root[data-cat=skl]{--bg:#ecf6ee;--card:#fbfefb;--line:#cce3d1;--acc:#2f7a47}
+:root[data-cat=ikea]{--bg:#fdf6d8;--card:#fffdf4;--line:#eadf9e;--acc:#1a5c9e}
+:root[data-cat=it]{--bg:#e9ecea;--card:#fbfcfb;--ink:#151a17;--line:#cbd2ce;--acc:#24663f}
+@media(prefers-color-scheme:dark){
+:root[data-cat=skl]{--bg:#101a13;--card:#19271d;--line:#2e4735;--acc:#83c995}
+:root[data-cat=ikea]{--bg:#1b190d;--card:#272414;--line:#4b4524;--acc:#8fbdee}
+:root[data-cat=it]{--bg:#0c0e0d;--card:#181c1a;--ink:#e8ece9;--line:#333b36;--acc:#69c98e}}
 </style></head><body><main>
 <h1>Moje úkoly</h1>
 <div class="row" id="cats"></div>
@@ -119,6 +126,7 @@ function tOpen(p){
 tEdit=p;$('tName').value=p?p.name:'';$('tCat').replaceChildren(...data.cats.map(c=>el('option',c)));$('tCat').value=p?p.cat:(filter==='Vše'?data.cats[0]:filter);
 $('tRows').replaceChildren();(p?p.sub:['']).forEach(tRow);$('tDel').hidden=!p;$('tDel').textContent='Smazat';$('te').showModal()}
 function render(){
+document.documentElement.dataset.cat={'SKL':'skl','IKEA':'ikea','Embed/IT':'it'}[filter]||'';
 $('cats').replaceChildren(...['Vše',...data.cats,'+ Kategorie'].map(c=>{const b=el('button',c,c===filter?'on':'');b.onclick=()=>{if(c==='+ Kategorie'){$('cName').value='';$('cdlg').showModal()}else{filter=c;render()}};return b}));
 const all=data.tasks.filter(t=>filter==='Vše'||t.cat===filter).sort((a,b)=>(a.due||'0').localeCompare(b.due||'0'));
 const now=t=>!t.due||diff(t.due)<=t.lead;
@@ -129,7 +137,7 @@ if(!items.length)$('list').append(el('small','Nic tu není.'));
 for(const t of items){
 const r=el('div','','task'+(t.due&&diff(t.due)<0?' late':'')),c=el('button','','tick'),x=el('div','','txt'),e=el('button','Upravit');
 c.setAttribute('aria-label','Hotovo: '+t.title);const sub=t.sub||[],left=sub.filter(p=>!p.d).length;if(left)c.className='tick locked';c.onclick=()=>{if(left){alert('Nejdřív odškrtni všechny dílčí body (zbývá '+left+').');return}next(t);store();render()};
-x.append(el('div',t.title),el('small',t.cat+', '+info(t)));sub.forEach((p,i)=>{const l=el('label','','sub'),k=el('input');k.type='checkbox';k.checked=p.d;k.onchange=()=>{t.sub=t.sub.map((q,j)=>j===i?{t:q.t,d:k.checked}:q);store();render()};l.append(k,el('span',p.t));x.append(l)});
+x.append(el('div',t.title),el('small',t.cat+', '+info(t)));r.style.borderLeft='5px solid '+({'SKL':'#5aa76d','IKEA':'#e0bf2a','Embed/IT':'#6d7a73'}[t.cat]||'#6f98d8');sub.forEach((p,i)=>{const l=el('label','','sub'),k=el('input');k.type='checkbox';k.checked=p.d;k.onchange=()=>{t.sub=t.sub.map((q,j)=>j===i?{t:q.t,d:k.checked}:q);store();render()};l.append(k,el('span',p.t));x.append(l)});
 e.onclick=()=>open(t);r.append(c,x,e);$('list').append(r)}}
 const done=(data.done||[]).filter(d=>filter==='Vše'||d.old.cat===filter),seen=new Set();
 $('sum').textContent='Splněné ('+done.length+')';$('done').replaceChildren();
