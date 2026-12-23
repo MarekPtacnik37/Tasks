@@ -32,10 +32,11 @@ textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid v
 :root[data-cat=skl]{--bg:#101a13;--card:#19271d;--line:#2e4735;--acc:#83c995}
 :root[data-cat=ikea]{--bg:#1b190d;--card:#272414;--line:#4b4524;--acc:#8fbdee}
 :root[data-cat=it]{--bg:#0c0e0d;--card:#181c1a;--ink:#e8ece9;--line:#333b36;--acc:#69c98e}}
+input[type=range]{padding:0;border:0;background:none}#prev{height:56px;border-radius:8px;margin:10px 0;border:1px solid var(--line)}
 </style></head><body><main>
 <h1>Moje úkoly</h1>
 <div class="row" id="cats"></div>
-<p><button class="primary" id="add">Přidat úkol</button> <button id="tplBtn">Šablony</button></p>
+<p><button class="primary" id="add">Přidat úkol</button> <button id="tplBtn">Šablony</button> <button id="colBtn">Barva kategorie</button></p>
 <div id="list"></div>
 <details><summary id="sum" style="margin-top:22px;cursor:pointer">Splněné</summary><div id="done"></div></details>
 <p><small id="status"></small></p>
@@ -53,7 +54,7 @@ textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid v
 <dialog id="tl"><h2>Šablony</h2><div id="tlist"></div><div class="row"><button id="tNew">Nová šablona</button><button id="tlClose">Zavřít</button></div></dialog>
 <dialog id="te"><label>Název šablony<input id="tName"></label><label>Kategorie<select id="tCat"></select></label><div id="tRows"></div><p><button id="tAdd">Přidat bod</button></p><div class="row"><button class="primary" id="tSave">Uložit šablonu</button><button id="tClose">Zavřít</button><button id="tDel">Smazat</button></div></dialog>
 <dialog id="tr"><h2 id="rHead"></h2><label>Jméno<input id="rName"></label><label>Termín do<input type="date" id="rDue"></label><p id="rMsg"></p><div class="row"><button class="primary" id="rGo">Spustit</button><button id="rClose">Zavřít</button></div></dialog>
-<dialog id="cdlg"><label>Název nové kategorie<input id="cName"></label><div class="row"><button class="primary" id="cSave">Přidat kategorii</button><button id="cClose">Zavřít</button></div></dialog>
+<dialog id="cdlg"><label id="cWrap">Název nové kategorie<input id="cName"></label><label>Červená<input type="range" id="cR" max="255"></label><label>Zelená<input type="range" id="cG" max="255"></label><label>Modrá<input type="range" id="cB" max="255"></label><div id="prev"></div><p><button id="cReset">Výchozí barva</button></p><div class="row"><button class="primary" id="cSave">Uložit</button><button id="cClose">Zavřít</button></div></dialog>
 <dialog id="login"><p><button class="primary" id="keyIn">Přihlásit přes Face ID</button></p><label>E-mail<input type="email" id="email" autocomplete="username"></label><label>Heslo<input type="password" id="pass" autocomplete="current-password"></label><button class="primary" id="signin">Přihlásit</button><p id="msg"></p></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/dist/umd/supabase.js"></script>
 <script>
@@ -125,9 +126,21 @@ function tRow(v){const r=el('div','','row'),i=el('input'),x=el('button','✕');i
 function tOpen(p){
 tEdit=p;$('tName').value=p?p.name:'';$('tCat').replaceChildren(...data.cats.map(c=>el('option',c)));$('tCat').value=p?p.cat:(filter==='Vše'?data.cats[0]:filter);
 $('tRows').replaceChildren();(p?p.sub:['']).forEach(tRow);$('tDel').hidden=!p;$('tDel').textContent='Smazat';$('te').showModal()}
+const DEF={'Osobní':'#6f98d8','SKL':'#5aa76d','IKEA':'#e0bf2a','Embed/IT':'#6d7a73'};
+const color=c=>(data.colors&&data.colors[c])||DEF[c]||'#6f98d8';
+function theme(){
+const st=document.documentElement.style,c=data.colors&&data.colors[filter],dark=matchMedia('(prefers-color-scheme:dark)').matches;
+['--bg','--card','--line','--acc'].forEach(p=>st.removeProperty(p));
+if(!c)return;
+const mix=(n,o)=>'color-mix(in srgb,'+c+' '+n+'%,'+o+')',base=dark?'#101316':'#fff';
+st.setProperty('--bg',mix(12,base));st.setProperty('--card',mix(dark?18:3,base));st.setProperty('--line',mix(32,base));st.setProperty('--acc',mix(60,dark?'#fff':'#000'))}
+let cEdit=null,cTouched=false;
+const picked=()=>'#'+['cR','cG','cB'].map(i=>(+$(i).value).toString(16).padStart(2,'0')).join('');
+const sliders=h=>{['cR','cG','cB'].forEach((i,n)=>$(i).value=parseInt(h.substr(1+n*2,2),16));$('prev').style.background=h};
+function colorOpen(c){cEdit=c;cTouched=false;$('cName').value='';$('cWrap').hidden=!!c;$('cReset').hidden=!c;sliders(color(c));$('cdlg').showModal()}
 function render(){
-document.documentElement.dataset.cat={'SKL':'skl','IKEA':'ikea','Embed/IT':'it'}[filter]||'';
-$('cats').replaceChildren(...['Vše',...data.cats,'+ Kategorie'].map(c=>{const b=el('button',c,c===filter?'on':'');b.onclick=()=>{if(c==='+ Kategorie'){$('cName').value='';$('cdlg').showModal()}else{filter=c;render()}};return b}));
+document.documentElement.dataset.cat={'SKL':'skl','IKEA':'ikea','Embed/IT':'it'}[filter]||'';theme();$('colBtn').hidden=filter==='Vše';
+$('cats').replaceChildren(...['Vše',...data.cats,'+ Kategorie'].map(c=>{const b=el('button',c,c===filter?'on':'');b.onclick=()=>{if(c==='+ Kategorie'){colorOpen(null)}else{filter=c;render()}};return b}));
 const all=data.tasks.filter(t=>filter==='Vše'||t.cat===filter).sort((a,b)=>(a.due||'0').localeCompare(b.due||'0'));
 const now=t=>!t.due||diff(t.due)<=t.lead;
 $('list').replaceChildren();
@@ -137,7 +150,7 @@ if(!items.length)$('list').append(el('small','Nic tu není.'));
 for(const t of items){
 const r=el('div','','task'+(t.due&&diff(t.due)<0?' late':'')),c=el('button','','tick'),x=el('div','','txt'),e=el('button','Upravit');
 c.setAttribute('aria-label','Hotovo: '+t.title);const sub=t.sub||[],left=sub.filter(p=>!p.d).length;if(left)c.className='tick locked';c.onclick=()=>{if(left){alert('Nejdřív odškrtni všechny dílčí body (zbývá '+left+').');return}next(t);store();render()};
-x.append(el('div',t.title),el('small',t.cat+', '+info(t)));r.style.borderLeft='5px solid '+({'SKL':'#5aa76d','IKEA':'#e0bf2a','Embed/IT':'#6d7a73'}[t.cat]||'#6f98d8');sub.forEach((p,i)=>{const l=el('label','','sub'),k=el('input');k.type='checkbox';k.checked=p.d;k.onchange=()=>{t.sub=t.sub.map((q,j)=>j===i?{t:q.t,d:k.checked}:q);store();render()};l.append(k,el('span',p.t));x.append(l)});
+x.append(el('div',t.title),el('small',t.cat+', '+info(t)));r.style.borderLeft='5px solid '+color(t.cat);sub.forEach((p,i)=>{const l=el('label','','sub'),k=el('input');k.type='checkbox';k.checked=p.d;k.onchange=()=>{t.sub=t.sub.map((q,j)=>j===i?{t:q.t,d:k.checked}:q);store();render()};l.append(k,el('span',p.t));x.append(l)});
 e.onclick=()=>open(t);r.append(c,x,e);$('list').append(r)}}
 const done=(data.done||[]).filter(d=>filter==='Vše'||d.old.cat===filter),seen=new Set();
 $('sum').textContent='Splněné ('+done.length+')';$('done').replaceChildren();
@@ -163,7 +176,13 @@ t.sub=$('fSub').value.split('\n').map(v=>v.trim()).filter(Boolean).map(v=>({t:v,
 if(!editing)data.tasks.push(t);store();render();$('dlg').close()};
 $('del').onclick=()=>{if($('del').textContent==='Smazat'){$('del').textContent='Opravdu smazat?';return}data.tasks=data.tasks.filter(x=>x!==editing);store();render();$('dlg').close()};
 $('cClose').onclick=()=>$('cdlg').close();
-$('cSave').onclick=()=>{const c=$('cName').value.trim();if(c&&!data.cats.includes(c)){data.cats.push(c);store();render()}$('cdlg').close()};
+$('colBtn').onclick=()=>colorOpen(filter);
+['cR','cG','cB'].forEach(i=>$(i).oninput=()=>{cTouched=true;$('prev').style.background=picked()});
+$('cReset').onclick=()=>{if(data.colors)delete data.colors[cEdit];store();render();$('cdlg').close()};
+$('cSave').onclick=()=>{const c=cEdit||$('cName').value.trim();if(!c){$('cName').focus();return}
+const isNew=!data.cats.includes(c);if(isNew)data.cats.push(c);
+if(cTouched||isNew){data.colors=data.colors||{};data.colors[c]=picked()}
+store();render();$('cdlg').close()};
 $('tplBtn').onclick=()=>{tList();$('tl').showModal()};
 $('tlClose').onclick=()=>$('tl').close();
 $('tNew').onclick=()=>{$('tl').close();tOpen(null)};
