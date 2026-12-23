@@ -29,7 +29,7 @@ textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid v
 <div id="list"></div>
 <details><summary id="sum" style="margin-top:22px;cursor:pointer">Splněné</summary><div id="done"></div></details>
 <p><small id="status"></small></p>
-<button id="logout">Odhlásit</button>
+<div class="row"><button id="addKey">Zapnout Face ID na tomto zařízení</button><button id="logout">Odhlásit</button></div>
 </main>
 <dialog id="dlg">
 <label>Úkol<input id="fTitle"></label>
@@ -41,8 +41,8 @@ textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid v
 <div class="row"><button class="primary" id="save">Uložit úkol</button><button id="close">Zavřít</button><button id="del">Smazat</button></div>
 </dialog>
 <dialog id="cdlg"><label>Název nové kategorie<input id="cName"></label><div class="row"><button class="primary" id="cSave">Přidat kategorii</button><button id="cClose">Zavřít</button></div></dialog>
-<dialog id="login"><label>E-mail<input type="email" id="email" autocomplete="username"></label><label>Heslo<input type="password" id="pass" autocomplete="current-password"></label><button class="primary" id="signin">Přihlásit</button><p id="msg"></p></dialog>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<dialog id="login"><p><button class="primary" id="keyIn">Přihlásit přes Face ID</button></p><label>E-mail<input type="email" id="email" autocomplete="username"></label><label>Heslo<input type="password" id="pass" autocomplete="current-password"></label><button class="primary" id="signin">Přihlásit</button><p id="msg"></p></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -55,7 +55,7 @@ const y=today.getFullYear();
 let data={cats:['Osobní','SKL','IKEA','Embed/IT'],tasks:[]};
 try{data=JSON.parse(localStorage.getItem('ukoly'))||data}catch(e){}
 let filter='Vše',editing=null;
-const sb=window.supabase&&window.supabase.createClient('https://ouezobfgpbcecgmzkovx.supabase.co','sb_publishable_15kAI36W7g3h9CIzY4M2LQ_t2HMi6Qr');
+const sb=window.supabase&&window.supabase.createClient('https://ouezobfgpbcecgmzkovx.supabase.co','sb_publishable_15kAI36W7g3h9CIzY4M2LQ_t2HMi6Qr',{auth:{experimental:{passkey:true}}});
 let uid=null,ver=0,queue=Promise.resolve();
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -144,11 +144,21 @@ $('msg').textContent='Přihlašuji…';
 const {data:res,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
 if(error){$('msg').textContent='Přihlášení se nepovedlo: '+error.message;return}
 $('pass').value='';$('msg').textContent='';start(res.user.id)};
+$('keyIn').onclick=async()=>{
+if(!sb){$('msg').textContent='Nejde se připojit, obnov stránku.';return}
+$('msg').textContent='';
+const {data:res,error}=await sb.auth.signInWithPasskey();
+if(error){$('msg').textContent='Face ID se nepovedlo: '+error.message;return}
+start(res.session.user.id)};
+$('addKey').onclick=async()=>{
+status('Nastavuji Face ID…');
+const {error}=await sb.auth.registerPasskey();
+status(error?'Face ID se nepodařilo zapnout: '+error.message:'Face ID je zapnuté.')};
 $('pass').onkeydown=e=>{if(e.key==='Enter')$('signin').click()};
 $('logout').onclick=async()=>{
 await queue;
 if(get('dirty')){status('Nejdřív je potřeba uložit změny na server.');upload();return}
-if(sb)await sb.auth.signOut();
+if(sb)await sb.auth.signOut({scope:'local'});
 try{localStorage.removeItem('ukoly');localStorage.removeItem('uid')}catch(e){}
 location.reload()};
 const refresh=()=>{if(document.visibilityState==='visible'){today=date(iso(new Date()));render();pull()}};
