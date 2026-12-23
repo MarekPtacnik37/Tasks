@@ -28,7 +28,7 @@ textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid v
 </style></head><body><main>
 <h1>Moje úkoly</h1>
 <div class="row" id="cats"></div>
-<p><button class="primary" id="add">Přidat úkol</button></p>
+<p><button class="primary" id="add">Přidat úkol</button> <button id="tplBtn">Šablony</button></p>
 <div id="list"></div>
 <details><summary id="sum" style="margin-top:22px;cursor:pointer">Splněné</summary><div id="done"></div></details>
 <p><small id="status"></small></p>
@@ -43,6 +43,9 @@ textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid v
 <label>Ukázat kolik dní předem<input type="number" id="fLead" min="0" value="0"></label>
 <div class="row"><button class="primary" id="save">Uložit úkol</button><button id="close">Zavřít</button><button id="del">Smazat</button></div>
 </dialog>
+<dialog id="tl"><h2>Šablony</h2><div id="tlist"></div><div class="row"><button id="tNew">Nová šablona</button><button id="tlClose">Zavřít</button></div></dialog>
+<dialog id="te"><label>Název šablony<input id="tName"></label><label>Kategorie<select id="tCat"></select></label><div id="tRows"></div><p><button id="tAdd">Přidat bod</button></p><div class="row"><button class="primary" id="tSave">Uložit šablonu</button><button id="tClose">Zavřít</button><button id="tDel">Smazat</button></div></dialog>
+<dialog id="tr"><h2 id="rHead"></h2><label>Jméno<input id="rName"></label><label>Termín do<input type="date" id="rDue"></label><p id="rMsg"></p><div class="row"><button class="primary" id="rGo">Spustit</button><button id="rClose">Zavřít</button></div></dialog>
 <dialog id="cdlg"><label>Název nové kategorie<input id="cName"></label><div class="row"><button class="primary" id="cSave">Přidat kategorii</button><button id="cClose">Zavřít</button></div></dialog>
 <dialog id="login"><p><button class="primary" id="keyIn">Přihlásit přes Face ID</button></p><label>E-mail<input type="email" id="email" autocomplete="username"></label><label>Heslo<input type="password" id="pass" autocomplete="current-password"></label><button class="primary" id="signin">Přihlásit</button><p id="msg"></p></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/dist/umd/supabase.js"></script>
@@ -72,12 +75,12 @@ if(error)status('Zatím neuloženo na server.');else if(v===ver){put('dirty','')
 }).catch(()=>status('Zatím neuloženo na server.'))}
 const store=()=>{put('ukoly',JSON.stringify(data));put('dirty','1');upload()};
 async function pull(){
-if(!uid||$('dlg').open||$('cdlg').open)return true;
+if(!uid||document.querySelector('dialog[open]:not(#login)'))return true;
 if(get('dirty')){upload();return true}
 const v=ver;
 const {data:row,error}=await sb.from('app_data').select('data').maybeSingle();
 if(error){status('Nepodařilo se načíst data ze serveru.');return false}
-if(v!==ver||$('dlg').open||$('cdlg').open)return true;
+if(v!==ver||document.querySelector('dialog[open]:not(#login)'))return true;
 if(row){data=row.data;put('ukoly',JSON.stringify(data));render()}else upload();
 put('uid',uid);status('Synchronizováno');return true}
 async function start(id){
@@ -102,6 +105,17 @@ if(!t.due)return'bez termínu';
 const n=diff(t.due);
 if(t.rep==='day'&&n<0){const days=[];for(let i=n;i<=0&&days.length<31;i++)days.push(date(plus(i)).toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric'}));return'Neodškrtnuto za '+(1-n)+' dní: '+days.join(', ')}
 return(n<0?'Po termínu, ':n===0?'Dnes, ':'Termín ')+fmt(t.due)}
+const SEED=()=>[{id:1,name:'Nové členství dítě',cat:'SKL',sub:['Poslat informační e-mail','Evidence GDPR','Evidence přihláška SKL','Evidence informovaný souhlas','Evidence členské základny','Registrace na svazu','Prohlášení závodníka','Zaplatit příspěvek SLČR','Zaplatit kódové číslo','Registrace ČUS','Registrace NSA','Přidat do společné mailové adresy','Přidat do WhatsApp skupin','Předpis příspěvků']},{id:2,name:'Newcomer',cat:'IKEA',sub:['Aktivovat přihlášení','Přístup Tamigo','Přístup daňovka','Odevzdat kompetenční profil','Odevzdat pověření o paleťáku','Zažádat o aplikaci FLYTTA','Zažádat o aplikaci Prenote','Přidat do WhatsAppu','Naplánovat směny','Naplánovat školení intro','Zaučení na inventuru']}];
+let tEdit=null,tRun=null;
+function tList(){
+data.tpl=data.tpl||SEED();
+$('tlist').replaceChildren(...data.tpl.map(p=>{const r=el('div','','task'),g=el('button','Spustit','primary'),e=el('button','Upravit');
+g.onclick=()=>{tRun=p;$('rHead').textContent=p.name;$('rName').value='';$('rDue').value='';$('rMsg').textContent='';$('tl').close();$('tr').showModal()};
+e.onclick=()=>{$('tl').close();tOpen(p)};r.append(el('div',p.name,'txt'),g,e);return r}))}
+function tRow(v){const r=el('div','','row'),i=el('input'),x=el('button','✕');i.value=v;i.style.cssText='flex:1;min-width:0;margin-bottom:6px';x.setAttribute('aria-label','Smazat bod');x.style.marginBottom='6px';x.onclick=()=>r.remove();r.append(i,x);$('tRows').append(r);return i}
+function tOpen(p){
+tEdit=p;$('tName').value=p?p.name:'';$('tCat').replaceChildren(...data.cats.map(c=>el('option',c)));$('tCat').value=p?p.cat:data.cats[0];
+$('tRows').replaceChildren();(p?p.sub:['']).forEach(tRow);$('tDel').hidden=!p;$('tDel').textContent='Smazat';$('te').showModal()}
 function render(){
 $('cats').replaceChildren(...['Vše',...data.cats,'+ Kategorie'].map(c=>{const b=el('button',c,c===filter?'on':'');b.onclick=()=>{if(c==='+ Kategorie'){$('cName').value='';$('cdlg').showModal()}else{filter=c;render()}};return b}));
 const all=data.tasks.filter(t=>filter==='Vše'||t.cat===filter).sort((a,b)=>(a.due||'0').localeCompare(b.due||'0'));
@@ -140,6 +154,20 @@ if(!editing)data.tasks.push(t);store();render();$('dlg').close()};
 $('del').onclick=()=>{if($('del').textContent==='Smazat'){$('del').textContent='Opravdu smazat?';return}data.tasks=data.tasks.filter(x=>x!==editing);store();render();$('dlg').close()};
 $('cClose').onclick=()=>$('cdlg').close();
 $('cSave').onclick=()=>{const c=$('cName').value.trim();if(c&&!data.cats.includes(c)){data.cats.push(c);store();render()}$('cdlg').close()};
+$('tplBtn').onclick=()=>{tList();$('tl').showModal()};
+$('tlClose').onclick=()=>$('tl').close();
+$('tNew').onclick=()=>{$('tl').close();tOpen(null)};
+$('tAdd').onclick=()=>tRow('').focus();
+$('tClose').onclick=()=>$('te').close();
+$('tSave').onclick=()=>{const name=$('tName').value.trim();if(!name){$('tName').focus();return}
+const p=tEdit||{id:Date.now()};Object.assign(p,{name,cat:$('tCat').value,sub:[...$('tRows').querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean)});
+if(!tEdit)data.tpl.push(p);store();$('te').close();tList();$('tl').showModal()};
+$('tDel').onclick=()=>{if($('tDel').textContent==='Smazat'){$('tDel').textContent='Opravdu smazat?';return}data.tpl=data.tpl.filter(x=>x!==tEdit);store();$('te').close()};
+$('rClose').onclick=()=>$('tr').close();
+$('rGo').onclick=()=>{const n=$('rName').value.trim(),due=$('rDue').value;
+if(!n||!due){$('rMsg').textContent='Vyplň jméno i termín.';return}
+data.tasks.push({id:Date.now(),title:tRun.name+': '+n,cat:tRun.cat,rep:'once',due,lead:Math.max(0,diff(due)),sub:tRun.sub.map(t=>({t,d:false}))});
+store();render();$('tr').close()};
 $('login').oncancel=e=>e.preventDefault();
 $('signin').onclick=async()=>{
 if(!sb){$('msg').textContent='Nejde se připojit, obnov stránku.';return}
