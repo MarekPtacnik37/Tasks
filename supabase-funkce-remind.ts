@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
     const { data: subs } = await db.from("push_subs").select("*").eq("user_id", owner);
     const due = /^\d{4}-\d{2}-\d{2}$/.test(t?.due || "") ? t.due.split("-").map(Number) : null;
     const body = String(t?.title || "").slice(0, 200) + (due ? `\nTermín ${due[2]}. ${due[1]}. ${due[0]}` : "");
-    for (const s of subs || []) await send(s, { title: "Nový úkol od Migelky ❤️", body });
+    for (const s of subs || []) await send(s, { title: "Máš další úkol od Migelky", body });
     return reply({ ok: true });
   }
 
