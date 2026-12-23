@@ -28,7 +28,7 @@ async function send(row, message) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  const { action } = await req.json().catch(() => ({}));
+  const { action, id } = await req.json().catch(() => ({}));
   const cfg = await config();
   if (action === "key") return reply({ key: cfg.public_key });
 
@@ -38,6 +38,21 @@ Deno.serve(async (req) => {
     if (!data.user) return reply({ error: "neprihlasen" }, 401);
     const { data: subs } = await db.from("push_subs").select("*").eq("user_id", data.user.id);
     for (const s of subs || []) await send(s, { title: "Tasks", body: "Upozornění fungují ✓" });
+    return reply({ ok: true });
+  }
+
+  // Volá databáze po vložení úkolu do inbox. Každý úkol se ohlásí jen jednou.
+  if (action === "new") {
+    if (!Number.isSafeInteger(id)) return reply({ error: "chybi id" }, 400);
+    const { data: rows, error } = await db.from("inbox").update({ notified: true })
+      .eq("id", id).eq("notified", false).select("owner,task");
+    if (error) { console.error(error.message); return reply({ error: "chyba" }, 500); }
+    if (!rows.length) return reply({ skipped: true });
+    const { owner, task: t } = rows[0];
+    const { data: subs } = await db.from("push_subs").select("*").eq("user_id", owner);
+    const due = /^\d{4}-\d{2}-\d{2}$/.test(t?.due || "") ? t.due.split("-").map(Number) : null;
+    const body = String(t?.title || "").slice(0, 200) + (due ? `\nTermín ${due[2]}. ${due[1]}. ${due[0]}` : "");
+    for (const s of subs || []) await send(s, { title: "Nový úkol od Migelky ❤️", body });
     return reply({ ok: true });
   }
 
