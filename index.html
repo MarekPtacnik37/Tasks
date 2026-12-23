@@ -2,6 +2,7 @@
 <html lang="cs"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Moje úkoly</title>
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Tasks">
@@ -41,7 +42,7 @@ input[type=range]{padding:0;border:0;background:none}#prev{height:56px;border-ra
 #cats button.on{border-bottom-color:var(--acc);color:var(--acc);font-weight:700}
 .tools{display:flex;justify-content:flex-end;gap:16px;margin-top:4px}.tools button{border:0;background:none;padding:6px 0;font-size:.85rem;color:var(--acc)}
 .pr{display:inline-block;font-size:.72rem;font-weight:700;border-radius:99px;padding:1px 8px;margin-right:6px;vertical-align:middle}.p1{background:#c62828;color:#fff}.p2{background:#f4c04d;color:#3b2a00}.p3{background:#cdebd3;color:#14532d}
-body:not(.helper) #helper,body.helper main>*:not(#helper):not(.foot):not(p){display:none}#helper textarea{margin-bottom:8px}#helper .row{margin:8px 0}
+body.helper #nWrap{display:none}body:not(.helper) #helper,body.helper main>*:not(#helper):not(.foot):not(p){display:none}#helper textarea{margin-bottom:8px}#helper .row{margin:8px 0}
 </style></head><body><main>
 <h1>Moje úkoly</h1>
 <section class="quick"><div class="qrow"><input id="q" placeholder="Nový úkol, např. SKL zavolat trenérovi v pátek" aria-label="Rychlé zapsání úkolu"><button class="primary" id="qAdd">Přidat</button></div><small id="qmsg"></small></section>
@@ -55,7 +56,7 @@ body:not(.helper) #helper,body.helper main>*:not(#helper):not(.foot):not(p){disp
 <label>Termín (nepovinné)<input type="date" id="hDue"></label>
 <label>Důležitost<select id="hPr"><option value="1">❗ Vysoká</option><option value="2" selected>🔶 Střední</option><option value="3">🌿 Nízká</option></select></label>
 <div class="row"><button class="primary" id="hSend">Odeslat úkol</button></div><p id="hMsg"></p></section>
-<div class="foot"><label><input type="checkbox" id="face">Face ID</label><button id="logout">Odhlásit</button></div>
+<div class="foot"><label><input type="checkbox" id="face">Face ID</label><label id="nWrap"><input type="checkbox" id="notif">Upozornění</label><button id="logout">Odhlásit</button></div>
 </main>
 <dialog id="dlg">
 <label>Úkol<input id="fTitle"></label>
@@ -143,7 +144,7 @@ uid=id;
 const known=get('uid')===id;
 if(known)$('login').close();
 const ok=await pull();
-if(ok){$('login').close();inbox()}else if(!known){uid=null;$('msg').textContent='Data se nepodařilo načíst, zkus to znovu.';if(!$('login').open)$('login').showModal()}}
+if(ok){$('login').close();inbox();prepare()}else if(!known){uid=null;$('msg').textContent='Data se nepodařilo načíst, zkus to znovu.';if(!$('login').open)$('login').showModal()}}
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function next(t){
 data.done=data.done||[];data.done.unshift({old:{...t},at:iso(today)});data.done.length=Math.min(data.done.length,500);
@@ -313,6 +314,31 @@ if(SR){['q','hq','fTitle','fSub','cName','tName','rName'].forEach(id=>$(id).afte
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(rec){rec.abort();rec=null}}))}
 $('qAdd').onclick=quickAdd;
 $('q').onkeydown=e=>{if(e.key==='Enter')quickAdd()};
+let vapid=null;
+const remind=action=>sb.functions.invoke('remind',{body:{action}});
+async function prepare(){
+if(!sb||!('serviceWorker' in navigator))return;
+try{const reg=await navigator.serviceWorker.register('sw.js');
+const sub=reg.pushManager&&await reg.pushManager.getSubscription();
+$('notif').checked=!!sub&&Notification.permission==='granted';
+const {data:k}=await remind('key');vapid=k&&k.key}catch(e){}}
+$('notif').onchange=async()=>{
+const box=$('notif'),on=box.checked;box.disabled=true;
+try{
+if(on){
+if(!('PushManager' in window))throw new Error('Na iPhonu otevři appku z ikony na ploše.');
+if(await Notification.requestPermission()!=='granted')throw new Error('Upozornění nejsou povolená v nastavení.');
+if(!vapid)throw new Error('Server ještě neodpovídá, zkus to za chvíli.');
+const reg=await navigator.serviceWorker.ready;
+const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapid});
+const {error}=await sb.from('push_subs').upsert({endpoint:sub.endpoint,sub:sub.toJSON()});
+if(error)throw error;
+await remind('test');status('Upozornění jsou zapnutá.')}
+else{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}
+status('Upozornění jsou vypnutá.')}
+}catch(e){box.checked=!on;status(e.message)}
+box.disabled=false};
 $('login').oncancel=e=>e.preventDefault();
 $('signin').onclick=async()=>{
 if(!sb){$('msg').textContent='Nejde se připojit, obnov stránku.';return}
