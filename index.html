@@ -34,10 +34,17 @@ textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid v
 :root[data-cat=it]{--bg:#0c0e0d;--card:#181c1a;--ink:#e8ece9;--line:#333b36;--acc:#69c98e}}
 input[type=range]{padding:0;border:0;background:none}#prev{height:56px;border-radius:8px;margin:10px 0;border:1px solid var(--line)}
 .foot{display:flex;justify-content:space-between;align-items:center;font-size:.85rem}.foot label{display:flex;align-items:center;gap:6px;margin:0}.foot label input{width:18px;height:18px;margin:0}.foot button{padding:4px 10px}
+.quick{background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:10px;margin-bottom:18px}
+.qrow{display:flex;gap:6px}.qrow input{flex:1;min-width:0}
+#cats{display:flex;overflow-x:auto;border-bottom:1px solid var(--line)}
+#cats button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 10px;white-space:nowrap;color:var(--mut)}
+#cats button.on{border-bottom-color:var(--acc);color:var(--acc);font-weight:700}
+.tools{display:flex;justify-content:flex-end;gap:16px;margin-top:4px}.tools button{border:0;background:none;padding:6px 0;font-size:.85rem;color:var(--acc)}
 </style></head><body><main>
 <h1>Moje úkoly</h1>
-<div class="row" id="cats"></div>
-<p><button class="primary" id="add">Přidat úkol</button> <button id="tplBtn">Šablony</button> <button id="colBtn">Barva kategorie</button></p>
+<section class="quick"><div class="qrow"><input id="q" placeholder="Nový úkol, např. SKL zavolat trenérovi v pátek" aria-label="Rychlé zapsání úkolu"><button class="primary" id="qAdd">Přidat</button></div><small id="qmsg"></small></section>
+<div id="cats"></div>
+<div class="tools"><button id="add">+ Podrobný úkol</button><button id="tplBtn">Šablony</button><button id="colBtn">Barva kategorie</button></div>
 <div id="list"></div>
 <details><summary id="sum" style="margin-top:22px;cursor:pointer">Splněné</summary><div id="done"></div></details>
 <p><small id="status"></small></p>
@@ -153,6 +160,49 @@ r.onerror=ev=>{if(ev.error!=='aborted'&&ev.error!=='no-speech')alert('Diktován�
 r.onend=()=>{b.classList.remove('on');b.textContent='🎤';if(rec===r)rec=null};
 b.classList.add('on');b.textContent='⏹';r.start()};
 return b}
+const plain=v=>[...v].map(c=>c.normalize('NFD')[0].toLowerCase()).join('');
+function parse(text){
+let s=text.normalize('NFC').trim(),n=plain(s);
+const find=p=>new RegExp('(^|\\s)(?:'+p+')(?=[\\s,.:;!?]|$)').exec(n);
+const cut=m=>{const a=m.index+m[1].length,b=m.index+m[0].length;s=s.slice(0,a)+s.slice(b);n=n.slice(0,a)+n.slice(b)};
+const take=p=>{const m=find(p);if(m)cut(m);return m};
+const days=['nedel[ei]','pondeli','utery','stred[au]','ctvrtek','patek','sobot[au]'],wd='('+days.join('|')+')';
+const months=['ledna','unora','brezna','dubna','kvetna','cervna','cervence','srpna','zari','rijna','listopadu','prosince'],mo='('+months.join('|')+')';
+const weekday=w=>plus((days.findIndex(d=>new RegExp('^'+d+'$').test(w))-today.getDay()+7)%7||7);
+const ymd=(d,m,y)=>{let r=new Date(y||today.getFullYear(),m,d);if(!y&&r<today)r.setFullYear(r.getFullYear()+1);return iso(r)};
+let rep='once',due='',m;
+if(m=take('kazd(?:y|e|ou) '+wd)){rep='week';due=weekday(m[2])}
+else if(take('kazdy den|denne'))rep='day';
+else if(take('kazdy tyden|tydne'))rep='week';
+else if(take('kazdy mesic|mesicne'))rep='month';
+else if(take('kazdy rok|rocne'))rep='year';
+if(m=take('(?:do )?konce '+mo)){const i=months.indexOf(m[2]);let y=today.getFullYear();if(new Date(y,i+1,0)<today)y++;due=iso(new Date(y,i+1,0))}
+else if(take('(?:do )?konce mesice'))due=iso(new Date(today.getFullYear(),today.getMonth()+1,0));
+else if(m=take('(?:do )?(\\d{1,2})\\. ?'+mo+'(?: (\\d{4}))?'))due=ymd(+m[2],months.indexOf(m[3]),+m[4]);
+else if(m=take('(?:do )?(\\d{1,2})\\. ?(\\d{1,2})\\.(?: ?(\\d{4}))?'))due=ymd(+m[2],m[3]-1,+m[4]);
+else if(take('(?:do )?pozitri'))due=plus(2);
+else if(take('(?:do )?zitra|do zitrka'))due=plus(1);
+else if(take('(?:do )?dnes(?:ka)?'))due=iso(today);
+else if(m=take('za (\\d+) (?:den|dny|dni)'))due=plus(+m[2]);
+else if(m=take('za (?:(\\d+) )?(?:tyden|tydny|tydnu)'))due=plus(7*(+m[2]||1));
+else if(m=take('(?:v |ve |do )?'+wd))due=weekday(m[2]);
+const names=data.cats.map(c=>[c,plain(c).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')]);
+names.push(['Embed/IT','mbit it|mbit|embed it|embed']);
+let cat='';
+for(const [c,p] of names){if(!data.cats.includes(c))continue;
+const edge=new RegExp('^()(?:'+p+')(?=[\\s,.:;!?]|$)').exec(n)||new RegExp('(\\s)(?:'+p+')(?=[.!?]?$)').exec(n);
+if(edge){cat=c;cut(edge);break}
+if(find(p)){cat=c;break}}
+if(!cat&&data.cats.includes('Embed/IT')){const it=/^()it(?=\s)/.exec(n);if(it){cat='Embed/IT';cut(it)}}
+let title=s.replace(/\s+/g,' ').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,'');
+title=title.charAt(0).toUpperCase()+title.slice(1);
+if(rep!=='once'&&!due)due=iso(today);
+return{title,cat:cat||(filter==='Vše'?data.cats[0]:filter),rep,due,lead:rep==='once'&&due?7:0}}
+function quickAdd(){
+const t=parse($('q').value);if(!t.title){$('q').focus();return}
+data.tasks.push({id:Date.now(),...t,end:!!t.due&&new Date(date(t.due).getTime()+864e5).getDate()===1});
+store();render();$('q').value='';
+$('qmsg').textContent='Přidáno: '+t.title+' · '+t.cat+' · '+(t.due?fmt(t.due):'bez termínu')}
 function render(){
 document.documentElement.dataset.cat={'SKL':'skl','IKEA':'ikea','Embed/IT':'it'}[filter]||'';theme();$('colBtn').hidden=filter==='Vše';
 $('cats').replaceChildren(...['Vše',...data.cats,'+ Kategorie'].map(c=>{const b=el('button',c,c===filter?'on':'');b.onclick=()=>{if(c==='+ Kategorie'){colorOpen(null)}else{filter=c;render()}};return b}));
@@ -212,8 +262,10 @@ $('rGo').onclick=()=>{const n=$('rName').value.trim(),due=$('rDue').value;
 if(!n||!due){$('rMsg').textContent='Vyplň jméno i termín.';return}
 data.tasks.push({id:Date.now(),title:tRun.name+': '+n,cat:tRun.cat,rep:'once',due,lead:Math.max(0,diff(due)),sub:tRun.sub.map(t=>({t,d:false}))});
 store();render();$('tr').close()};
-if(SR){['fTitle','fSub','cName','tName','rName'].forEach(id=>$(id).after(micBtn($(id))));
+if(SR){['q','fTitle','fSub','cName','tName','rName'].forEach(id=>$(id).after(micBtn($(id))));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(rec){rec.abort();rec=null}}))}
+$('qAdd').onclick=quickAdd;
+$('q').onkeydown=e=>{if(e.key==='Enter')quickAdd()};
 $('login').oncancel=e=>e.preventDefault();
 $('signin').onclick=async()=>{
 if(!sb){$('msg').textContent='Nejde se připojit, obnov stránku.';return}
