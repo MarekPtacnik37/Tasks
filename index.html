@@ -109,12 +109,14 @@ const SEED=()=>[{id:1,name:'Nové členství dítě',cat:'SKL',sub:['Poslat info
 let tEdit=null,tRun=null;
 function tList(){
 data.tpl=data.tpl||SEED();
-$('tlist').replaceChildren(...data.tpl.map(p=>{const r=el('div','','task'),g=el('button','Spustit','primary'),e=el('button','Upravit');
+const shown=data.tpl.filter(p=>filter==='Vše'||p.cat===filter);
+$('tlist').replaceChildren(...shown.map(p=>{const r=el('div','','task'),g=el('button','Spustit','primary'),e=el('button','Upravit');
 g.onclick=()=>{tRun=p;$('rHead').textContent=p.name;$('rName').value='';$('rDue').value='';$('rMsg').textContent='';$('tl').close();$('tr').showModal()};
-e.onclick=()=>{$('tl').close();tOpen(p)};r.append(el('div',p.name,'txt'),g,e);return r}))}
+e.onclick=()=>{$('tl').close();tOpen(p)};const x=el('div','','txt');x.append(el('div',p.name),el('small',p.cat));r.append(x,g,e);return r}));
+if(!shown.length)$('tlist').append(el('small','V této kategorii zatím žádná šablona není.'))}
 function tRow(v){const r=el('div','','row'),i=el('input'),x=el('button','✕');i.value=v;i.style.cssText='flex:1;min-width:0;margin-bottom:6px';x.setAttribute('aria-label','Smazat bod');x.style.marginBottom='6px';x.onclick=()=>r.remove();r.append(i,x);$('tRows').append(r);return i}
 function tOpen(p){
-tEdit=p;$('tName').value=p?p.name:'';$('tCat').replaceChildren(...data.cats.map(c=>el('option',c)));$('tCat').value=p?p.cat:data.cats[0];
+tEdit=p;$('tName').value=p?p.name:'';$('tCat').replaceChildren(...data.cats.map(c=>el('option',c)));$('tCat').value=p?p.cat:(filter==='Vše'?data.cats[0]:filter);
 $('tRows').replaceChildren();(p?p.sub:['']).forEach(tRow);$('tDel').hidden=!p;$('tDel').textContent='Smazat';$('te').showModal()}
 function render(){
 $('cats').replaceChildren(...['Vše',...data.cats,'+ Kategorie'].map(c=>{const b=el('button',c,c===filter?'on':'');b.onclick=()=>{if(c==='+ Kategorie'){$('cName').value='';$('cdlg').showModal()}else{filter=c;render()}};return b}));
