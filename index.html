@@ -25,6 +25,7 @@ button{cursor:pointer}
 dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(420px,92vw)}
 label{display:block;margin:10px 0;color:var(--mut)}label input,label select{display:block;width:100%;color:var(--ink)}
 .txt label.sub{display:flex;gap:8px;margin:8px 0;color:var(--ink)}.txt label.sub input{width:20px;height:20px;flex:none;margin:0}
+.fold{display:block;text-align:left;border:0;background:none;padding:8px 12px 8px 0;font-size:.85rem;color:var(--acc)}
 textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;display:block;width:100%}.tick.locked{border-color:var(--line)}
 :root[data-cat=skl]{--bg:#ecf6ee;--card:#fbfefb;--line:#cce3d1;--acc:#2f7a47}
 :root[data-cat=ikea]{--bg:#fdf6d8;--card:#fffdf4;--line:#eadf9e;--acc:#1a5c9e}
@@ -90,6 +91,8 @@ const sb=window.supabase&&window.supabase.createClient('https://ouezobfgpbcecgmz
 let uid=null,ver=0,queue=Promise.resolve();
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let folded=[];try{folded=JSON.parse(get('sbalene'))||[]}catch(e){}
+const fold=id=>{folded=folded.includes(id)?folded.filter(i=>i!==id):[...folded.filter(i=>data.tasks.some(t=>t.id===i)),id];put('sbalene',JSON.stringify(folded))};
 const status=t=>$('status').textContent=t;
 function upload(){
 if(!uid)return;
@@ -263,7 +266,10 @@ if(!items.length)$('list').append(el('small','Nic tu není.'));
 for(const t of items){
 const r=el('div','','task'+(t.due&&diff(t.due)<0?' late':'')),c=el('button','','tick'),x=el('div','','txt'),e=el('button','Upravit');
 c.setAttribute('aria-label','Hotovo: '+t.title);const sub=t.sub||[],left=sub.filter(p=>!p.d).length;if(left)c.className='tick locked';c.onclick=()=>{if(left){alert('Nejdřív odškrtni všechny dílčí body (zbývá '+left+').');return}next(t);store();render()};
-const pr=t.pr||2,head=el('div');head.append(el('span',['❗ Vysoká','🔶 Střední','🌿 Nízká'][pr-1],'pr p'+pr),el('span',t.title));x.append(head,el('small',t.cat+', '+info(t)+(t.from?' · od Migelky ❤️':'')));r.style.borderLeft='5px solid '+color(t.cat);sub.forEach((p,i)=>{const l=el('label','','sub'),k=el('input');k.type='checkbox';k.checked=p.d;k.onchange=()=>{t.sub=t.sub.map((q,j)=>j===i?{t:q.t,d:k.checked}:q);store();render()};l.append(k,el('span',p.t));x.append(l)});
+const pr=t.pr||2,head=el('div');head.append(el('span',['❗ Vysoká','🔶 Střední','🌿 Nízká'][pr-1],'pr p'+pr),el('span',t.title));x.append(head,el('small',t.cat+', '+info(t)+(t.from?' · od Migelky ❤️':'')));r.style.borderLeft='5px solid '+color(t.cat);
+const shut=folded.includes(t.id);
+if(sub.length){const f=el('button',(shut?'▸ Rozbalit ':'▾ Sbalit ')+(sub.length-left)+'/'+sub.length,'fold');f.setAttribute('aria-expanded',String(!shut));f.onclick=()=>{fold(t.id);render()};x.append(f)}
+if(!shut)sub.forEach((p,i)=>{const l=el('label','','sub'),k=el('input');k.type='checkbox';k.checked=p.d;k.onchange=()=>{t.sub=t.sub.map((q,j)=>j===i?{t:q.t,d:k.checked}:q);store();render()};l.append(k,el('span',p.t));x.append(l)});
 e.onclick=()=>open(t);r.append(c,x,e);$('list').append(r)}}
 const done=(data.done||[]).filter(d=>filter==='Vše'||d.old.cat===filter),seen=new Set();
 $('sum').textContent='Splněné ('+done.length+')';$('done').replaceChildren();
