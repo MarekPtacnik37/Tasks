@@ -289,10 +289,24 @@ return out}
 const add=(s,n)=>{const d=date(s);d.setDate(d.getDate()+n);return iso(d)};
 const notes=()=>(data.notes||[]).filter(n=>filter==='Vše'||n.cat===filter);
 const nextNote=n=>{let d=n.start;while(diff(d)<0)d=add(d,n.len);return d};
+// Zapíše skutečný začátek. Datum blízko posledního začátku ho jen opraví, jinak začne nový cyklus.
+function began(n,d){
+const h=n.hist&&n.hist.length?n.hist.slice():[n.start];
+if(Math.abs(Math.round((date(d)-date(n.start))/864e5))<n.len/2)h[h.length-1]=d;else h.push(d);
+n.hist=[...new Set(h)].sort().slice(-13);n.start=d}
+// Délky cyklů; vynechaný zápis nebo překlep (víc než o polovinu jinak) se nepočítá.
+const gaps=n=>(n.hist||[]).slice(1).map((d,i)=>Math.round((date(d)-date(n.hist[i]))/864e5)).filter(g=>g>=n.len/2&&g<=n.len*1.5).slice(-6);
 function noteRow(n,start){
 const r=el('div','','task'),x=el('div','','txt'),e=el('button','Upravit'),d=start||nextNote(n),end=add(d,n.days-1);
 x.append(el('div','🔔 '+n.title),el('small',(d===n.start?'':'Předpoklad: ')+fmt(d)+(n.days>1?' až '+fmt(end):'')+(diff(d)>=n.lead?', upozornění '+fmt(add(d,-n.lead)):'')));
-r.style.borderLeft='5px solid '+color(n.cat);e.onclick=()=>noteOpen(n);r.append(x,e);return r}
+r.style.borderLeft='5px solid '+color(n.cat);e.onclick=()=>noteOpen(n);
+if(!start){
+const g=gaps(n);x.append(el('small','Opakuje se po '+n.len+' dnech'+(g.length?' (průměr z posledních: '+g.join(', ')+')':'')));
+if(diff(n.start)<0){const b=el('button','Začalo dnes','fold');b.onclick=()=>{
+if(b.textContent==='Začalo dnes'){b.textContent='Opravdu dnes? Klepni znovu';return}
+began(n,iso(today));const k=gaps(n);if(k.length)n.len=Math.max(n.days,n.lead+1,Math.round(k.reduce((a,c)=>a+c,0)/k.length));
+store();render()};x.append(b)}}
+r.append(x,e);return r}
 let nEdit=null;
 function noteOpen(n){
 nEdit=n;$('nCat').replaceChildren(...data.cats.map(c=>el('option',c)));$('nCat').value=n?n.cat:(filter==='Vše'?data.cats[0]:filter);
@@ -359,7 +373,7 @@ $('nClose').onclick=()=>$('nd').close();
 $('nSave').onclick=()=>{
 const title=$('nTitle').value.trim(),start=$('nStart').value,days=Math.round(+$('nDays').value),len=Math.round(+$('nLen').value),lead=Math.round(+$('nLead').value);
 if(!title||!start||!(days>=1)||!(len>=days)||!(lead>=0&&lead<len)){$('nMsg').textContent='Zkontroluj název, datum a počty dní. Opakování musí být delší než trvání i předstih.';return}
-const n=nEdit||{id:Date.now()};Object.assign(n,{title,cat:$('nCat').value,start,days,len,lead});
+const n=nEdit||{id:Date.now()};if(nEdit&&n.start!==start)began(n,start);Object.assign(n,{title,cat:$('nCat').value,start,days,len,lead});
 data.notes=data.notes||[];if(!nEdit)data.notes.push(n);store();render();$('nd').close()};
 $('nDel').onclick=()=>{if($('nDel').textContent==='Smazat'){$('nDel').textContent='Opravdu smazat?';return}data.notes=data.notes.filter(x=>x!==nEdit);store();render();$('nd').close()};
 $('vList').onclick=()=>{view='list';render()};
