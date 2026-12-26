@@ -25,7 +25,7 @@ button{cursor:pointer}
 dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(420px,92vw)}
 label{display:block;margin:10px 0;color:var(--mut)}label input,label select{display:block;width:100%;color:var(--ink)}
 .txt label.sub{display:flex;gap:8px;margin:8px 0;color:var(--ink)}.txt label.sub input{width:20px;height:20px;flex:none;margin:0}
-.views{display:flex;gap:6px;margin-bottom:12px}.views button{flex:1}
+.views{display:flex;gap:6px;margin-bottom:12px}.views button,.views a{flex:1}.views a{text-align:center;text-decoration:none;color:var(--acc);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
 .mhead{display:flex;align-items:center;gap:6px;margin:16px 0 8px}.mhead h2{flex:1;margin:0;font-size:1.15rem}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.grid small{text-align:center}
 .day{min-width:0;min-height:52px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -53,7 +53,7 @@ body.helper #nWrap,body.helper #calBtn{display:none}body:not(.helper) #helper,bo
 </style></head><body><main>
 <h1>Moje úkoly</h1>
 <section class="quick"><div class="qrow"><input id="q" placeholder="Nový úkol, např. SKL zavolat trenérovi v pátek" aria-label="Rychlé zapsání úkolu"><button class="primary" id="qAdd">Přidat</button></div><small id="qmsg"></small></section>
-<div class="views"><button id="vList">Seznam</button><button id="vCal">Kalendář</button></div>
+<div class="views"><button id="vList">Seznam</button><button id="vCal">Kalendář</button><a href="https://skl-finance.vercel.app/">Finance</a></div>
 <div id="cats"></div>
 <div class="tools"><button id="add">+ Podrobný úkol</button><button id="noteBtn">+ Upozornění</button><button id="tplBtn">Šablony</button><button id="colBtn">Barva kategorie</button></div>
 <div id="list"></div>
