@@ -31,6 +31,7 @@ label{display:block;margin:10px 0;color:var(--mut)}label input,label select{disp
 .day{min-width:0;min-height:52px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .day.now{border:2px solid var(--acc);font-weight:700}.day.on{background:var(--acc);color:var(--card)}
 .dots{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}.dots i{width:8px;height:8px;border-radius:50%;border:1px solid var(--card)}
+.dots i.nt{border-radius:2px}
 .fold{display:block;text-align:left;border:0;background:none;padding:8px 12px 8px 0;font-size:.85rem;color:var(--acc)}
 textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;display:block;width:100%}.tick.locked{border-color:var(--line)}
 :root[data-cat=skl]{--bg:#ecf6ee;--card:#fbfefb;--line:#cce3d1;--acc:#2f7a47}
@@ -47,7 +48,7 @@ input[type=range]{padding:0;border:0;background:none}#prev{height:56px;border-ra
 #cats{display:flex;overflow-x:auto;border-bottom:1px solid var(--line)}
 #cats button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 10px;white-space:nowrap;color:var(--mut)}
 #cats button.on{border-bottom-color:var(--acc);color:var(--acc);font-weight:700}
-.tools{display:flex;justify-content:flex-end;gap:16px;margin-top:4px}.tools button{border:0;background:none;padding:6px 0;font-size:.85rem;color:var(--acc)}
+.tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 16px;margin-top:4px}.tools button{border:0;background:none;padding:6px 0;font-size:.85rem;color:var(--acc)}
 .pr{display:inline-block;font-size:.72rem;font-weight:700;border-radius:99px;padding:1px 8px;margin-right:6px;vertical-align:middle}.p1{background:#c62828;color:#fff}.p2{background:#f4c04d;color:#3b2a00}.p3{background:#cdebd3;color:#14532d}
 body.helper #nWrap,body.helper #calBtn{display:none}body:not(.helper) #helper,body.helper main>*:not(#helper):not(.foot):not(p){display:none}#helper textarea{margin-bottom:8px}#helper .row{margin:8px 0}
 </style></head><body><main>
@@ -55,7 +56,7 @@ body.helper #nWrap,body.helper #calBtn{display:none}body:not(.helper) #helper,bo
 <section class="quick"><div class="qrow"><input id="q" placeholder="Nový úkol, např. SKL zavolat trenérovi v pátek" aria-label="Rychlé zapsání úkolu"><button class="primary" id="qAdd">Přidat</button></div><small id="qmsg"></small></section>
 <div class="views"><button id="vList">Seznam</button><button id="vCal">Kalendář</button></div>
 <div id="cats"></div>
-<div class="tools"><button id="add">+ Podrobný úkol</button><button id="tplBtn">Šablony</button><button id="colBtn">Barva kategorie</button></div>
+<div class="tools"><button id="add">+ Podrobný úkol</button><button id="noteBtn">+ Upozornění</button><button id="tplBtn">Šablony</button><button id="colBtn">Barva kategorie</button></div>
 <div id="list"></div>
 <details id="doneBox"><summary id="sum" style="margin-top:22px;cursor:pointer">Splněné</summary><div id="done"></div></details>
 <p><small id="status"></small></p>
@@ -80,6 +81,13 @@ body.helper #nWrap,body.helper #calBtn{display:none}body:not(.helper) #helper,bo
 <dialog id="te"><label>Název šablony<input id="tName"></label><label>Kategorie<select id="tCat"></select></label><div id="tRows"></div><p><button id="tAdd">Přidat bod</button></p><div class="row"><button class="primary" id="tSave">Uložit šablonu</button><button id="tClose">Zavřít</button><button id="tDel">Smazat</button></div></dialog>
 <dialog id="tr"><h2 id="rHead"></h2><label>Jméno<input id="rName"></label><label>Termín do<input type="date" id="rDue"></label><p id="rMsg"></p><div class="row"><button class="primary" id="rGo">Spustit</button><button id="rClose">Zavřít</button></div></dialog>
 <dialog id="cdlg"><label id="cWrap">Název nové kategorie<input id="cName"></label><label>Červená<input type="range" id="cR" max="255"></label><label>Zelená<input type="range" id="cG" max="255"></label><label>Modrá<input type="range" id="cB" max="255"></label><div id="prev"></div><p><button id="cReset">Výchozí barva</button></p><div class="row"><button class="primary" id="cSave">Uložit</button><button id="cClose">Zavřít</button></div></dialog>
+<dialog id="nd"><h2>Jen upozornění</h2>
+<label>Název<input id="nTitle"></label><label>Kategorie<select id="nCat"></select></label>
+<label>Poslední začátek<input type="date" id="nStart"></label>
+<label>Kolik dní trvá<input type="number" id="nDays" min="1"></label>
+<label>Opakuje se po kolika dnech<input type="number" id="nLen" min="1"></label>
+<label>Upozornit kolik dní předem<input type="number" id="nLead" min="0"></label>
+<p id="nMsg"></p><div class="row"><button class="primary" id="nSave">Uložit</button><button id="nClose">Zavřít</button><button id="nDel">Smazat</button></div></dialog>
 <dialog id="cal"><h2>Úkoly v Outlooku</h2><p id="calT"></p><label id="calL">Soukromý odkaz<input id="calU" readonly></label><p id="calMsg"></p><div class="row"><button class="primary" id="calOn">Vytvořit odkaz</button><button class="primary" id="calCopy">Zkopírovat</button><button id="calOff">Zrušit odkaz</button><button id="calClose">Zavřít</button></div></dialog>
 <dialog id="login"><p><button class="primary" id="keyIn">Přihlásit přes Face ID</button></p><label>E-mail<input type="email" id="email" autocomplete="username"></label><label>Heslo<input type="password" id="pass" autocomplete="current-password"></label><button class="primary" id="signin">Přihlásit</button><p id="msg"></p></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/dist/umd/supabase.js"></script>
@@ -278,9 +286,22 @@ if(!t.due)return[];
 if(t.rep==='day'||t.rep==='once'){const d=t.rep==='day'&&diff(t.due)<0?iso(today):t.due;return d>=a&&d<=b?[d]:[]}
 const out=[];for(let d=t.due,i=0;d<=b&&i<1500;d=after(t,d),i++)if(d>=a)out.push(d);
 return out}
+const add=(s,n)=>{const d=date(s);d.setDate(d.getDate()+n);return iso(d)};
+const notes=()=>(data.notes||[]).filter(n=>filter==='Vše'||n.cat===filter);
+const nextNote=n=>{let d=n.start;while(diff(d)<0)d=add(d,n.len);return d};
+function noteRow(n,start){
+const r=el('div','','task'),x=el('div','','txt'),e=el('button','Upravit'),d=start||nextNote(n),end=add(d,n.days-1);
+x.append(el('div','🔔 '+n.title),el('small',(d===n.start?'':'Předpoklad: ')+fmt(d)+(n.days>1?' až '+fmt(end):'')+(diff(d)>=n.lead?', upozornění '+fmt(add(d,-n.lead)):'')));
+r.style.borderLeft='5px solid '+color(n.cat);e.onclick=()=>noteOpen(n);r.append(x,e);return r}
+let nEdit=null;
+function noteOpen(n){
+nEdit=n;$('nCat').replaceChildren(...data.cats.map(c=>el('option',c)));$('nCat').value=n?n.cat:(filter==='Vše'?data.cats[0]:filter);
+$('nTitle').value=n?n.title:'';$('nStart').value=n?n.start:iso(today);$('nDays').value=n?n.days:1;$('nLen').value=n?n.len:28;$('nLead').value=n?n.lead:3;
+$('nMsg').textContent='';$('nDel').hidden=!n;$('nDel').textContent='Smazat';$('nd').showModal()}
 function calendar(all){
 const m=month||new Date(today.getFullYear(),today.getMonth(),1),y=m.getFullYear(),n=m.getMonth(),a=iso(m),b=iso(new Date(y,n+1,0)),by={};
 for(const t of all)for(const d of occ(t,a,b))(by[d]=by[d]||[]).push(t);
+const nb={};for(const n of notes())for(let d=n.start,i=0;d<=b&&i<5000;d=add(d,n.len),i++)for(let j=0;j<n.days;j++){const q=add(d,j);if(q>=a&&q<=b)(nb[q]=nb[q]||[]).push({n,d,first:!j||q===a})}
 const go=k=>{month=new Date(y,n+k,1);selDay='';render()};
 const head=el('div','','mhead'),name=m.toLocaleDateString('cs-CZ',{month:'long',year:'numeric'}),prev=el('button','‹'),now=el('button','Dnes'),nxt=el('button','›');
 prev.setAttribute('aria-label','Předchozí měsíc');nxt.setAttribute('aria-label','Další měsíc');
@@ -291,17 +312,18 @@ for(let i=(m.getDay()+6)%7;i>0;i--)grid.append(el('span'));
 for(let i=1;i<=date(b).getDate();i++){
 const d=iso(new Date(y,n,i)),items=by[d]||[],c=el('button','','day'+(d===iso(today)?' now':'')+(d===selDay?' on':'')),dots=el('span','','dots');
 items.slice(0,items.length>6?5:6).forEach(t=>{const o=el('i');o.style.background=color(t.cat);dots.append(o)});
-c.append(el('span',String(i)),dots);if(items.length>6)c.append(el('span','+'+(items.length-5)));
-c.setAttribute('aria-label',fmt(d)+', úkolů: '+items.length);c.setAttribute('aria-pressed',String(d===selDay));
+c.append(el('span',String(i)),dots);(nb[d]||[]).forEach(({n})=>{const o=el('i','','nt');o.style.background=color(n.cat);dots.append(o)});if(items.length>6)c.append(el('span','+'+(items.length-5)));
+c.setAttribute('aria-label',fmt(d)+', úkolů: '+items.length+(nb[d]?', '+nb[d].map(o=>o.n.title).join(', '):''));c.setAttribute('aria-pressed',String(d===selDay));
 c.onclick=()=>{selDay=selDay===d?'':d;render()};grid.append(c)}
 $('list').append(head,grid);
-const days=selDay?[selDay]:Object.keys(by).sort();
+const days=selDay?[selDay]:[...new Set([...Object.keys(by),...Object.keys(nb).filter(d=>nb[d].some(o=>o.first))])].sort();
 for(const d of days){
 $('list').append(el('h2',date(d).toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'numeric'})));
+for(const o of nb[d]||[])if(selDay||o.first)$('list').append(noteRow(o.n,o.d));
 for(const t of by[d]||[]){
 if(d===t.due||t.rep==='day'){$('list').append(row(t));continue}
 const r=el('div','','task'),x=el('div','','txt');x.append(el('div',t.title),el('small',t.cat+', další opakování'));r.style.borderLeft='5px solid '+color(t.cat);r.append(x);$('list').append(r)}
-if(!by[d])$('list').append(el('small','Na tento den nic nemáš.'))}
+if(!by[d]&&!nb[d])$('list').append(el('small','Na tento den nic nemáš.'))}
 if(!days.length)$('list').append(el('p','Tento měsíc nemáš žádný úkol s termínem.'));
 const free=all.filter(t=>!t.due).length;if(free){const p=el('p');p.append(el('small','Bez termínu: '+free+' (najdeš je v Seznamu)'));$('list').append(p)}}
 function render(){
@@ -312,7 +334,9 @@ const all=data.tasks.filter(t=>filter==='Vše'||t.cat===filter).sort((a,b)=>(a.d
 all.sort((a,b)=>(a.pr||2)-(b.pr||2));
 const now=t=>!t.due||diff(t.due)<=t.lead;
 $('list').replaceChildren();
-if(view==='cal')calendar(all);else for(const [name,items] of [['Teď řešit',all.filter(now)],['Později',all.filter(t=>!now(t))]]){
+const mine=filter==='Vše'?[]:notes();
+if(view==='list'&&mine.length)$('list').append(el('h2','Jen upozornění'),...mine.map(n=>noteRow(n)));
+if(view==='cal')calendar(all);else if(all.length||!mine.length)for(const [name,items] of [['Teď řešit',all.filter(now)],['Později',all.filter(t=>!now(t))]]){
 $('list').append(el('h2',name));
 if(!items.length)$('list').append(el('small','Nic tu není.'));
 for(const t of items){
@@ -330,6 +354,14 @@ $('fTitle').value=t?t.title:'';$('fSub').value=t&&t.sub?t.sub.map(p=>p.t).join('
 $('fRep').value=t?t.rep:'once';$('fDue').value=t?t.due:'';$('fLead').value=t?t.lead:0;$('fPrio').value=(t&&t.pr)||2;
 $('del').hidden=!t;$('del').textContent='Smazat';$('dlg').showModal()}
 $('add').onclick=()=>{open(null);if(view==='cal'&&selDay)$('fDue').value=selDay};
+$('noteBtn').onclick=()=>noteOpen(null);
+$('nClose').onclick=()=>$('nd').close();
+$('nSave').onclick=()=>{
+const title=$('nTitle').value.trim(),start=$('nStart').value,days=Math.round(+$('nDays').value),len=Math.round(+$('nLen').value),lead=Math.round(+$('nLead').value);
+if(!title||!start||!(days>=1)||!(len>=days)||!(lead>=0&&lead<len)){$('nMsg').textContent='Zkontroluj název, datum a počty dní. Opakování musí být delší než trvání i předstih.';return}
+const n=nEdit||{id:Date.now()};Object.assign(n,{title,cat:$('nCat').value,start,days,len,lead});
+data.notes=data.notes||[];if(!nEdit)data.notes.push(n);store();render();$('nd').close()};
+$('nDel').onclick=()=>{if($('nDel').textContent==='Smazat'){$('nDel').textContent='Opravdu smazat?';return}data.notes=data.notes.filter(x=>x!==nEdit);store();render();$('nd').close()};
 $('vList').onclick=()=>{view='list';render()};
 $('vCal').onclick=()=>{view='cal';month=null;selDay='';render()};
 $('close').onclick=()=>$('dlg').close();

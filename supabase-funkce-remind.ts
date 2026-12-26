@@ -70,13 +70,22 @@ Deno.serve(async (req) => {
     const diff = (t) => Math.round((Date.parse(t.due) - Date.parse(today)) / 864e5);
     const open = (row?.data.tasks || []).filter((t) => !t.due || diff(t) <= (t.lead || 0))
       .sort((a, b) => (a.pr || 2) - (b.pr || 2));
-    if (!open.length) continue;
-    const messages = [{ title: `Dnes máš k řešení: ${open.length}`,
-      body: open.slice(0, 6).map((t) => `${t.cat}: ${t.title}`).join("\n") }];
+    const messages = [];
+    if (open.length) messages.push({ title: `Dnes máš k řešení: ${open.length}`,
+      body: open.slice(0, 6).map((t) => `${t.cat}: ${t.title}`).join("\n") });
     const due = open.filter((t) => t.due && t.rep !== "day" && (diff(t) === 0 || diff(t) === t.lead));
     for (const t of due.slice(0, 5)) {
       messages.push({ title: `${t.cat}: ${t.title}`,
         body: diff(t) === 0 ? "Termín je dnes" : `Termín za ${diff(t)} dní` });
+    }
+    // Pravidelná upozornění, která nejsou úkoly: ohlásí se n.lead dní před dalším začátkem.
+    for (const n of row?.data.notes || []) {
+      if (!(n.len >= 1) || !(Date.parse(n.start) > 0)) continue;
+      const since = Math.round((Date.parse(today) - Date.parse(n.start)) / 864e5);
+      const left = since <= 0 ? -since : (n.len - since % n.len) % n.len;
+      if (left !== n.lead) continue;
+      const [y, m, d] = new Date(Date.parse(today) + left * 864e5).toISOString().slice(0, 10).split("-").map(Number);
+      messages.push({ title: n.title, body: `${left === 0 ? "Dnes" : left === 1 ? "Zítra" : `Za ${left} ${left < 5 ? "dny" : "dní"}`}, předpoklad ${d}. ${m}. ${y}` });
     }
     for (const s of subs.filter((s) => s.user_id === user))
       for (const m of messages) await send(s, m);
